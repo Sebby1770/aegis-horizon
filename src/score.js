@@ -569,6 +569,301 @@ export function packetMarkdown(score, state, mission, lens, horizon, controlWeig
     "",
     "## Continuity playbook",
     playbookLines,
+    "",
+    continuityFaultMarkdown(mission)
+  ].join("\n");
+}
+
+/**
+ * Undirected trust graph. Self-loops and unknown endpoints are ignored.
+ * Duplicate edges collapse. Neighbor order follows the catalog.
+ */
+function graphOf(mission) {
+  const rawNodes = Array.isArray(mission?.nodes) ? mission.nodes : [];
+  const nodes = [];
+  const seen = new Set();
+  for (const node of rawNodes) {
+    if (!node || !node.id || seen.has(node.id)) continue;
+    seen.add(node.id);
+    nodes.push(node);
+  }
+  const order = new Map(nodes.map((node, index) => [node.id, index]));
+  const adj = new Map(nodes.map((node) => [node.id, []]));
+  const linked = new Set();
+  for (const link of mission?.links ?? []) {
+    const a = link?.[0];
+    const b = link?.[1];
+    if (!a || !b || a === b || !adj.has(a) || !adj.has(b)) continue;
+    const key = order.get(a) < order.get(b) ? `${a}\0${b}` : `${b}\0${a}`;
+    if (linked.has(key)) continue;
+    linked.add(key);
+    adj.get(a).push(b);
+    adj.get(b).push(a);
+  }
+  for (const list of adj.values()) {
+    list.sort((left, right) => order.get(left) - order.get(right));
+  }
+  return { nodes, adj };
+}
+
+function crownNode(nodes) {
+  return nodes.find((node) => node.type === "crown") ?? null;
+}
+
+function bfs(adj, startId, skipId) {
+  const dist = new Map();
+  if (!startId || startId === skipId || !adj.has(startId)) return dist;
+  const queue = [startId];
+  dist.set(startId, 0);
+  for (let index = 0; index < queue.length; index += 1) {
+    const current = queue[index];
+    for (const next of adj.get(current) ?? []) {
+      if (next === skipId || dist.has(next)) continue;
+      dist.set(next, dist.get(current) + 1);
+      queue.push(next);
+    }
+  }
+  return dist;
+}
+
+/**
+ * Nodes whose removal increases the number of connected pieces.
+ * Isolated nodes are not single points of failure. Catalog order.
+ * @returns {Array<{ id: string, label: string, crown: boolean }>}
+ */
+export function articulationPoints(mission) {
+  const { nodes, adj } = graphOf(mission);
+  const disc = new Map();
+  const low = new Map();
+  const parent = new Map();
+  const points = new Set();
+  let time = 0;
+
+  function visit(nodeId) {
+    disc.set(nodeId, time);
+    low.set(nodeId, time);
+    time += 1;
+    let children = 0;
+    for (const next of adj.get(nodeId) ?? []) {
+      if (!disc.has(next)) {
+        children += 1;
+        parent.set(next, nodeId);
+        visit(next);
+        low.set(nodeId, Math.min(low.get(nodeId), low.get(next)));
+        const isRoot = !parent.has(nodeId);
+        if (isRoot && children > 1) points.add(nodeId);
+        if (!isRoot && low.get(next) >= disc.get(nodeId)) points.add(nodeId);
+      } else if (next !== parent.get(nodeId)) {
+        low.set(nodeId, Math.min(low.get(nodeId), disc.get(next)));
+      }
+    }
+  }
+
+  for (const node of nodes) {
+    if (!disc.has(node.id)) visit(node.id);
+  }
+  return nodes
+    .filter((node) => points.has(node.id))
+    .map((node) => ({ id: node.id, label: node.label, crown: node.type === "crown" }));
+}
+
+/**
+ * Hop distance from the crown jewel. Nodes with no path are stranded.
+ * @returns {{ crown: {id: string, label: string}|null, hops: Array<{id: string, label: string, hops: number}>, stranded: Array<{id: string, label: string}>, farthest: {id: string, label: string, hops: number}|null, maxHops: number|null }}
+ */
+export function crownReach(mission) {
+  const { nodes, adj } = graphOf(mission);
+  const crown = crownNode(nodes);
+  if (!crown) {
+    return { crown: null, hops: [], stranded: [], farthest: null, maxHops: null };
+  }
+  const dist = bfs(adj, crown.id);
+  const hops = [];
+  const stranded = [];
+  for (const node of nodes) {
+    if (node.id === crown.id) continue;
+    if (!dist.has(node.id)) stranded.push({ id: node.id, label: node.label });
+    else hops.push({ id: node.id, label: node.label, hops: dist.get(node.id) });
+  }
+  let farthest = null;
+  for (const row of hops) {
+    if (!farthest || row.hops > farthest.hops) farthest = row;
+  }
+  return {
+    crown: { id: crown.id, label: crown.label },
+    hops,
+    stranded,
+    farthest,
+    maxHops: farthest ? farthest.hops : 0
+  };
+}
+
+/**
+ * Assets that lose a path to the crown jewel if `nodeId` is removed.
+ * Removing the crown itself strands every other asset.
+ */
+export function blastRadius(mission, nodeId) {
+  const { nodes, adj } = graphOf(mission);
+  const crown = crownNode(nodes);
+  const removed = nodes.find((node) => node.id === nodeId) ?? null;
+  const crownRef = crown ? { id: crown.id, label: crown.label } : null;
+  if (!removed) {
+    return { removed: null, crown: crownRef, disconnected: [], reachable: 0, unknown: true };
+  }
+  const removedRef = { id: removed.id, label: removed.label, crown: removed.type === "crown" };
+  if (!crown) {
+    return {
+      removed: removedRef,
+      crown: null,
+      disconnected: [],
+      reachable: Math.max(0, nodes.length - 1),
+      unknown: false
+    };
+  }
+  if (removed.id === crown.id) {
+    return {
+      removed: removedRef,
+      crown: crownRef,
+      disconnected: nodes.filter((node) => node.id !== crown.id).map((node) => ({ id: node.id, label: node.label })),
+      reachable: 0,
+      unknown: false
+    };
+  }
+  const dist = bfs(adj, crown.id, removed.id);
+  const disconnected = [];
+  let reachable = 0;
+  for (const node of nodes) {
+    if (node.id === removed.id || node.id === crown.id) continue;
+    if (dist.has(node.id)) reachable += 1;
+    else disconnected.push({ id: node.id, label: node.label });
+  }
+  return { removed: removedRef, crown: crownRef, disconnected, reachable, unknown: false };
+}
+
+/**
+ * Defensive continuity faults for the live mission graph.
+ * Single points of failure, assets stranded from the crown, recovery hops,
+ * and the blast radius of the first non-crown articulation point.
+ */
+export function faultSummary(mission) {
+  const articulation = articulationPoints(mission);
+  const reach = crownReach(mission);
+  const focus = articulation.find((point) => !point.crown) || articulation[0] || null;
+  const recovery = (Array.isArray(mission?.nodes) ? mission.nodes : [])
+    .filter((node) => node && node.type === "recovery")
+    .map((node) => {
+      const hop = reach.hops.find((row) => row.id === node.id);
+      const stranded = !reach.crown || reach.stranded.some((row) => row.id === node.id);
+      return { id: node.id, label: node.label, hops: hop ? hop.hops : null, stranded };
+    });
+  return {
+    articulation,
+    stranded: reach.stranded,
+    farthest: reach.farthest,
+    maxHops: reach.maxHops,
+    crown: reach.crown,
+    blast: focus ? blastRadius(mission, focus.id) : null,
+    recovery,
+    bridges: trustBridges(mission),
+    redundancy: redundancyScore(mission)
+  };
+}
+
+/**
+ * Unique undirected trust edges in catalog order. Self-loops are ignored.
+ * @returns {Array<{ from: string, to: string, fromLabel: string, toLabel: string, label: string }>}
+ */
+export function trustEdges(mission) {
+  const { nodes } = graphOf(mission);
+  const labelOf = new Map(nodes.map((node) => [node.id, node.label]));
+  const order = new Map(nodes.map((node, index) => [node.id, index]));
+  const edges = [];
+  const seen = new Set();
+  for (const link of mission?.links ?? []) {
+    const a = link?.[0];
+    const b = link?.[1];
+    if (!a || !b || a === b || !labelOf.has(a) || !labelOf.has(b)) continue;
+    const key = order.get(a) < order.get(b) ? `${a}\0${b}` : `${b}\0${a}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    edges.push({
+      from: a,
+      to: b,
+      fromLabel: labelOf.get(a),
+      toLabel: labelOf.get(b),
+      label: typeof link?.[2] === "string" ? link[2] : ""
+    });
+  }
+  return edges;
+}
+
+function withoutEdge(mission, edge) {
+  const links = (mission?.links ?? []).filter((link) => {
+    const a = link?.[0];
+    const b = link?.[1];
+    if (!a || !b) return false;
+    return !((a === edge.from && b === edge.to) || (a === edge.to && b === edge.from));
+  });
+  return { ...mission, links };
+}
+
+/**
+ * Edges whose removal strands an asset that could previously reach the crown.
+ * No crown means there is no bridge list. Catalog edge order.
+ */
+export function trustBridges(mission) {
+  const before = crownReach(mission);
+  if (!before.crown) return [];
+  const reachable = new Set(before.hops.map((row) => row.id));
+  const bridges = [];
+  for (const edge of trustEdges(mission)) {
+    const after = crownReach(withoutEdge(mission, edge));
+    const lost = after.stranded.some((row) => reachable.has(row.id));
+    if (lost) bridges.push(edge);
+  }
+  return bridges;
+}
+
+/**
+ * 0–100 continuity of the trust graph.
+ * Full coverage of the crown with no bridge edges scores 100.
+ * Each bridge edge halves its share of the edge set out of the score.
+ * Returns null when the mission has no crown jewel node.
+ */
+export function redundancyScore(mission) {
+  const { nodes } = graphOf(mission);
+  if (!nodes.length) return null;
+  const reach = crownReach(mission);
+  if (!reach.crown) return null;
+  const edges = trustEdges(mission);
+  const bridges = trustBridges(mission);
+  const coverage = (nodes.length - reach.stranded.length) / nodes.length;
+  const penalty = edges.length ? bridges.length / edges.length : 0;
+  return clamp(Math.round(100 * coverage * (1 - 0.5 * penalty)), 0, 100);
+}
+
+function continuityFaultMarkdown(mission) {
+  const faults = faultSummary(mission);
+  const spof = faults.articulation.length
+    ? faults.articulation.map((node) => node.label).join(", ")
+    : "none";
+  const stranded = faults.stranded.length
+    ? faults.stranded.map((node) => node.label).join(", ")
+    : "none";
+  const far = faults.farthest
+    ? `${faults.farthest.label} (${faults.farthest.hops} hops)`
+    : "none";
+  const bridges = faults.bridges.length
+    ? faults.bridges.map((edge) => `${edge.fromLabel}–${edge.toLabel}`).join(", ")
+    : "none";
+  const redundancy = faults.redundancy == null ? "n/a" : String(faults.redundancy);
+  return [
+    "## Continuity faults",
+    `- Single points of failure: ${spof}`,
+    `- Stranded from crown: ${stranded}`,
+    `- Farthest trusted asset: ${far}`,
+    `- Redundancy: ${redundancy}`,
+    `- Bridge paths: ${bridges}`,
     ""
   ].join("\n");
 }

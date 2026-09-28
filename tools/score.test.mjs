@@ -3,6 +3,12 @@ import { describe, it } from "node:test";
 
 import { controlWeights, horizonProfiles, lenses, missions } from "../src/data.js";
 import {
+  articulationPoints,
+  blastRadius,
+  crownReach,
+  faultSummary,
+  redundancyScore,
+  trustBridges,
   bestFlip,
   boardBlurb,
   continuityDrop,
@@ -560,6 +566,7 @@ describe("packetMarkdown", () => {
     assert.match(markdown, /## Policies/);
     assert.match(markdown, /## Timeline/);
     assert.match(markdown, /## Evidence/);
+    assert.match(markdown, /## Continuity faults/);
     assert.match(markdown, new RegExp(`Integrity: ${score}`));
     assert.doesNotMatch(markdown, /localStorage|password|token|secret|integrityDigest/i);
 
@@ -569,5 +576,100 @@ describe("packetMarkdown", () => {
       ...argsFor(waterState, "watergrid")
     );
     assert.match(waterMarkdown, /Potable water authority/);
+  });
+});
+
+describe("continuity faults", () => {
+  const line = {
+    nodes: [
+      { id: "a", label: "A", type: "crown" },
+      { id: "b", label: "B", type: "policy" },
+      { id: "c", label: "C", type: "recovery" }
+    ],
+    links: [
+      ["a", "b"],
+      ["b", "c"],
+      ["b", "b"]
+    ]
+  };
+
+  it("finds the bridge on a line and ignores a self-loop", () => {
+    assert.deepEqual(articulationPoints(line), [{ id: "b", label: "B", crown: false }]);
+    const reach = crownReach(line);
+    assert.equal(reach.maxHops, 2);
+    assert.equal(reach.farthest.id, "c");
+    assert.deepEqual(reach.stranded, []);
+    const blast = blastRadius(line, "b");
+    assert.deepEqual(blast.disconnected, [{ id: "c", label: "C" }]);
+    assert.equal(blast.reachable, 0);
+    const faults = faultSummary(line);
+    assert.equal(faults.recovery[0].hops, 2);
+    assert.equal(faults.recovery[0].stranded, false);
+    assert.equal(trustBridges(line).length, 2);
+    assert.equal(redundancyScore(line), 50);
+    assert.equal(faults.redundancy, 50);
+  });
+
+  it("reports no cut vertex on a triangle", () => {
+    const triangle = {
+      nodes: [
+        { id: "a", label: "A", type: "crown" },
+        { id: "b", label: "B", type: "agent" },
+        { id: "c", label: "C", type: "device" }
+      ],
+      links: [
+        ["a", "b"],
+        ["b", "c"],
+        ["c", "a"],
+        ["a", "b"]
+      ]
+    };
+    assert.deepEqual(articulationPoints(triangle), []);
+    const blast = blastRadius(triangle, "b");
+    assert.deepEqual(blast.disconnected, []);
+    assert.equal(blast.reachable, 1);
+    assert.deepEqual(trustBridges(triangle), []);
+    assert.equal(redundancyScore(triangle), 100);
+  });
+
+  it("strands a node with no path and treats crown removal as total", () => {
+    const split = {
+      nodes: [
+        { id: "crown", label: "Crown", type: "crown" },
+        { id: "near", label: "Near", type: "agent" },
+        { id: "alone", label: "Alone", type: "edge" }
+      ],
+      links: [["crown", "near", "trust"]]
+    };
+    assert.deepEqual(crownReach(split).stranded, [{ id: "alone", label: "Alone" }]);
+    assert.deepEqual(articulationPoints(split), []);
+    const gone = blastRadius(split, "crown");
+    assert.equal(gone.disconnected.length, 2);
+    assert.equal(gone.reachable, 0);
+    assert.equal(blastRadius(split, "missing").unknown, true);
+  });
+
+  it("returns an empty summary for an empty catalog", () => {
+    const faults = faultSummary({ nodes: [], links: [] });
+    assert.deepEqual(faults.articulation, []);
+    assert.equal(faults.crown, null);
+    assert.equal(faults.blast, null);
+    assert.deepEqual(faults.stranded, []);
+    assert.equal(faults.redundancy, null);
+    assert.deepEqual(trustBridges({ nodes: [], links: [] }), []);
+  });
+
+  it("scores every shipped mission without throwing", () => {
+    for (const mission of Object.values(missions)) {
+      const faults = faultSummary(mission);
+      assert.ok(Array.isArray(faults.articulation));
+      assert.ok(Array.isArray(faults.stranded));
+      if (faults.crown) {
+        assert.equal(typeof faults.crown.label, "string");
+      }
+      for (const point of faults.articulation) {
+        assert.equal(typeof point.crown, "boolean");
+      }
+    }
   });
 });

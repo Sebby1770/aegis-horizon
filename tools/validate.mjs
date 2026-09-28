@@ -270,9 +270,20 @@ async function main() {
 
   // Package version
   const pkg = JSON.parse(byPath["package.json"]);
-  await assert(pkg.version === "2.2.0", `package.json version should be 2.2.0 (got ${pkg.version})`);
+  await assert(pkg.version === "2.4.0", `package.json version should be 2.4.0 (got ${pkg.version})`);
   await assert(!pkg.dependencies || Object.keys(pkg.dependencies).length === 0, "no runtime npm dependencies allowed");
+  await assert(byPath["CHANGELOG.md"].includes("[2.4.0]"), "CHANGELOG must include 2.4.0");
+  await assert(byPath["CHANGELOG.md"].includes("[2.3.0]"), "CHANGELOG must include 2.3.0");
+  await assert(byPath["src/score.js"].includes("export function trustBridges"), "score.js must export trustBridges");
+  await assert(byPath["src/score.js"].includes("export function redundancyScore"), "score.js must export redundancyScore");
+  await assert(byPath["src/app.js"].includes("redundancyScore"), "app.js must call redundancyScore");
   await assert(byPath["CHANGELOG.md"].includes("[2.2.0]"), "CHANGELOG must include 2.2.0");
+  await assert(byPath["index.html"].includes('id="faultPanel"'), "fault panel required");
+  await assert(byPath["src/app.js"].includes("faultSummary"), "app.js must call faultSummary");
+  await assert(byPath["src/score.js"].includes("export function articulationPoints"), "score.js must export articulationPoints");
+  await assert(byPath["src/score.js"].includes("export function crownReach"), "score.js must export crownReach");
+  await assert(byPath["src/score.js"].includes("export function blastRadius"), "score.js must export blastRadius");
+  await assert(byPath["src/score.js"].includes("export function faultSummary"), "score.js must export faultSummary");
   await assert(byPath["index.html"].includes('id="missionSearch"'), "mission search required");
   await assert(byPath["index.html"].includes('id="signStatus"'), "sign status pill required");
   await assert(byPath["index.html"].includes('id="utcClock"'), "utc clock required");

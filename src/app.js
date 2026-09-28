@@ -41,6 +41,8 @@ import {
   hottestNode,
   horizonDrop,
   horizonStrip,
+  faultSummary,
+  redundancyScore,
   isolatedNodes,
   postureAdvice,
   worstFlip,
@@ -98,6 +100,7 @@ const els = {
   signStatus: document.querySelector("#signStatus"),
   utcClock: document.querySelector("#utcClock"),
   watchList: document.querySelector("#watchList"),
+  faultPanel: document.querySelector("#faultPanel"),
   missionCode: document.querySelector("#missionCode"),
   missionTitle: document.querySelector("#missionTitle"),
   missionBrief: document.querySelector("#missionBrief"),
@@ -366,6 +369,59 @@ function renderWatchList() {
   `;
 }
 
+function renderFaultPanel() {
+  if (!els.faultPanel) return;
+  const faults = faultSummary(mission());
+  const rows = [];
+  if (!faults.articulation.length) {
+    rows.push({ kind: "spof", label: "none" });
+  } else {
+    for (const node of faults.articulation.slice(0, 4)) {
+      rows.push({ kind: "spof", label: node.label });
+    }
+  }
+  if (faults.stranded.length) {
+    for (const node of faults.stranded.slice(0, 3)) {
+      rows.push({ kind: "stranded", label: node.label });
+    }
+  } else if (faults.crown) {
+    rows.push({ kind: "reach", label: "crown reachable" });
+  }
+  if (faults.blast && !faults.blast.unknown && faults.blast.disconnected.length) {
+    rows.push({
+      kind: "blast",
+      label: `${faults.blast.removed.label} drops ${faults.blast.disconnected.length}`
+    });
+  }
+  for (const lane of faults.recovery.slice(0, 2)) {
+    rows.push({
+      kind: "recover",
+      label: lane.stranded || lane.hops == null ? `${lane.label} stranded` : `${lane.label} ${lane.hops} hop`
+    });
+  }
+  if (faults.redundancy != null) {
+    rows.push({ kind: "redundancy", label: String(faults.redundancy) });
+  }
+  if (!faults.bridges.length && faults.crown) {
+    rows.push({ kind: "bridge", label: "none" });
+  } else {
+    for (const edge of faults.bridges.slice(0, 3)) {
+      rows.push({ kind: "bridge", label: `${edge.fromLabel}–${edge.toLabel}` });
+    }
+  }
+  els.faultPanel.innerHTML = `
+    <div class="csf-head"><span>Continuity faults</span><strong>${rows.length}</strong></div>
+    <ul>
+      ${rows
+        .map(
+          (item) =>
+            `<li><span>${escapeHtml(item.kind)}</span><strong>${escapeHtml(item.label)}</strong></li>`
+        )
+        .join("")}
+    </ul>
+  `;
+}
+
 function renderSignStatus() {
   if (!els.signStatus) return;
   els.signStatus.textContent = state.packetSigned ? "Packet signed" : "Unsigned packet";
@@ -564,6 +620,7 @@ function renderDashboard() {
   renderPlaybook();
   renderSignStatus();
   renderWatchList();
+  renderFaultPanel();
 
   renderTimeline();
   renderPolicy(score);
@@ -1725,7 +1782,25 @@ async function preparePrintReport() {
   els.printSafeguards.textContent = `${cover}%`;
   els.printDecisionLoad.textContent = String(decisionLoad());
   els.printDecisionSummary.textContent = `${decisionHeadline(score)}. ${decisionSummary(score)}`;
-  els.printPressureSummary.textContent = `Pressure — agent ${state.pressure.agent}, supplier ${state.pressure.supplier}, data ${state.pressure.data} (avg ${pressureScore()}). Safeguards: approvals ${state.controls.approvals ? "on" : "off"}, recovery ${state.controls.recovery ? "on" : "off"}, attestation ${state.controls.attestation ? "on" : "off"}, privacy ${state.controls.privacy ? "on" : "off"}. Crown jewel: ${active.crownJewel}.`;
+  const faults = faultSummary(active);
+  const spof = faults.articulation.map((node) => node.label);
+  const stranded = faults.stranded.map((node) => node.label);
+  const faultLine = spof.length
+    ? `Single points of failure: ${spof.join(", ")}.`
+    : "No single point of failure on the trust graph.";
+  const strandLine = stranded.length
+    ? ` Stranded from the crown jewel: ${stranded.join(", ")}.`
+    : " Every catalogued asset can reach the crown jewel.";
+  const redundancy = redundancyScore(active);
+  const bridgeLine =
+    redundancy == null
+      ? ""
+      : ` Redundancy ${redundancy}. Bridge paths: ${
+          faults.bridges.length
+            ? faults.bridges.map((edge) => `${edge.fromLabel}–${edge.toLabel}`).join(", ")
+            : "none"
+        }.`;
+  els.printPressureSummary.textContent = `Pressure — agent ${state.pressure.agent}, supplier ${state.pressure.supplier}, data ${state.pressure.data} (avg ${pressureScore()}). Safeguards: approvals ${state.controls.approvals ? "on" : "off"}, recovery ${state.controls.recovery ? "on" : "off"}, attestation ${state.controls.attestation ? "on" : "off"}, privacy ${state.controls.privacy ? "on" : "off"}. Crown jewel: ${active.crownJewel}. ${faultLine}${strandLine}${bridgeLine}`;
 
   els.printPolicyList.innerHTML = rows
     .map((row) => {
@@ -1769,7 +1844,7 @@ async function preparePrintReport() {
       .join("");
   }
 
-  els.printGeneratedAt.textContent = `Generated ${new Date().toLocaleString()} · Aegis Horizon 2.0 · Local-first defensive twin`;
+  els.printGeneratedAt.textContent = `Generated ${new Date().toLocaleString()} · Aegis Horizon 2.4 · Local-first defensive twin`;
   els.printDigest.textContent =
     digest && digest !== "unavailable"
       ? `SHA-256 packet digest: ${digest}`

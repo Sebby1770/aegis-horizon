@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.4.0] — 2026-09-28
+
+### Added
+- Trust-graph redundancy score (0–100) from crown coverage and bridge edges.
+- Bridge paths: edges whose removal strands an asset that could previously reach the crown jewel.
+- Both appear on the continuity-fault panel, the printable board packet, and the markdown packet.
+- Pure helpers `trustEdges`, `trustBridges`, and `redundancyScore`.
+
+## [2.3.0] — 2026-09-28
+
+### Added
+- Continuity faults for the trust graph: single points of failure, assets stranded from the crown jewel, recovery-lane hop count, and the blast radius of the first non-crown cut vertex.
+- Decision-panel **Continuity faults** list and the same facts on the printable board packet and markdown packet.
+- Pure helpers `articulationPoints`, `crownReach`, `blastRadius`, and `faultSummary` in `src/score.js`.
+
 ## [2.2.0] — 2026-09-13
 
 ### Added

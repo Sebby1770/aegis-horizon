@@ -36,6 +36,23 @@ http://127.0.0.1:4173
 
 No install step is required because the app has no runtime dependencies.
 
+## Local UX (v2.4)
+
+### Redundancy and bridge paths
+- `trustBridges` lists undirected edges whose removal strands an asset that could already reach the crown jewel.
+- `redundancyScore` is 0–100. Full crown coverage and no bridge edges score 100. Stranded assets and bridge edges lower it. Missions with no crown node have no score.
+- The continuity-fault panel, printable packet, and markdown packet show the score and the bridge labels.
+
+## Local UX (v2.3)
+
+### Continuity faults
+- `faultSummary` reads the mission trust graph as an undirected map. Self-loops and missing endpoints are ignored.
+- **Single points of failure** (`articulationPoints`) are nodes whose removal splits the graph. Isolated nodes are not cut vertices.
+- **Stranded assets** (`crownReach`) have no path to the crown jewel. The farthest finite hop is reported with them.
+- **Blast radius** (`blastRadius`) lists assets that lose their path to the crown if a node is removed. The panel uses the first non-crown single point of failure.
+- Recovery lanes show their hop count to the crown, or that they are stranded.
+- The printable board packet and markdown packet include the same defensive facts. No network calls.
+
 ## Local UX (v2.0)
 
 ### Command center
@@ -176,7 +193,7 @@ Policy Forge rules show blue-team technique chips such as Zero Trust, MFA / step
 npm test
 ```
 
-The validation script checks that static app files exist, the mission catalog (eleven scenarios including Water Grid plus rail / grid / aviation / factory) is present, HTML references local assets only, scoring is extracted to `src/score.js`, rehearsal/CSV/sweep/gaps/compare/markdown/heatmap/help/horizon-strip/blurb/drop/hottest/best-flip/isolated/pressure/continuity/worst-flip/CSF/playbook/sign controls exist, scenario links round-trip, snapshot sanitisation and dialog focus trapping are in place, and package version `2.2.0` is set. `node --test tools/score.test.mjs tools/share.test.mjs tools/sanitize.test.mjs tools/focus.test.mjs tools/sign.test.mjs` covers snapshot boundary validation, dialog focus wrapping, scenario link encoding, decoding and rejection, plus integrity bounds, coverage monotonicity, Water Grid shape, new mission shapes, CSV order, pressure sweeps, mission compare, packet markdown, finite control-flip deltas, weakest and hottest Water Grid nodes, recovery posture advice, 30/90/180 horizon strips, horizon and continuity drop, crown neighbors, board blurb, best/worst flip, isolated nodes, dominant pressure, CSF 2.0 scores, resilience index, five-beat playbooks, and canonical JSON / ECDSA packet signing. Live Pages URL: https://sebby1770.github.io/aegis-horizon/
+The validation script checks that static app files exist, the mission catalog (eleven scenarios including Water Grid plus rail / grid / aviation / factory) is present, HTML references local assets only, scoring is extracted to `src/score.js`, rehearsal/CSV/sweep/gaps/compare/markdown/heatmap/help/horizon-strip/blurb/drop/hottest/best-flip/isolated/pressure/continuity/worst-flip/CSF/playbook/sign controls exist, scenario links round-trip, snapshot sanitisation and dialog focus trapping are in place, and package version `2.4.0` is set. Continuity-fault helpers cover articulation points, crown reach, blast radius, bridge paths, and a redundancy score. `node --test tools/score.test.mjs tools/share.test.mjs tools/sanitize.test.mjs tools/focus.test.mjs tools/sign.test.mjs` covers snapshot boundary validation, dialog focus wrapping, scenario link encoding, decoding and rejection, plus integrity bounds, coverage monotonicity, Water Grid shape, new mission shapes, CSV order, pressure sweeps, mission compare, packet markdown, finite control-flip deltas, weakest and hottest Water Grid nodes, recovery posture advice, 30/90/180 horizon strips, horizon and continuity drop, crown neighbors, board blurb, best/worst flip, isolated nodes, dominant pressure, CSF 2.0 scores, resilience index, five-beat playbooks, and canonical JSON / ECDSA packet signing. Live Pages URL: https://sebby1770.github.io/aegis-horizon/
 
 ## Publish on GitHub Pages
 
