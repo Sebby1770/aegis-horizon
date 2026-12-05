@@ -14,204 +14,228 @@
     <script type="module" src="src/app.js"></script>
   </head>
   <body>
+    <a class="skip-link" href="#overview">Skip to mission overview</a>
     <div class="app-shell">
       <header class="topbar">
-        <a class="brand" href="/" aria-label="Aegis Horizon home">
+        <a class="brand" href="#overview" aria-label="Aegis Horizon home">
           <img src="assets/aegis-mark.svg" alt="" width="44" height="44">
           <span>
             <strong>Aegis Horizon</strong>
             <small>Cyber Resilience Twin Studio</small>
           </span>
         </a>
-        <span class="live-pill" aria-hidden="true">SECTOR LIVE</span>
-        <span class="sign-pill" id="signStatus">Unsigned packet</span>
+        <nav class="section-nav" aria-label="Studio sections">
+          <a href="#twin">Twin</a>
+          <a href="#mission-controls">Controls</a>
+          <a href="#posture">Posture</a>
+          <a href="#briefing">Briefing</a>
+        </nav>
+        <span class="sign-pill" id="signStatus" role="status">No packet exported</span>
         <time class="utc-clock" id="utcClock" datetime="">00:00:00Z</time>
-
-        <div class="status-strip" aria-label="Twin posture summary">
-          <div>
-            <span>Integrity</span>
-            <strong id="integrityStatus">74%</strong>
-          </div>
-          <div>
-            <span>Decisions</span>
-            <strong id="decisionStatus">21</strong>
-          </div>
-          <div>
-            <span>Continuity</span>
-            <strong id="continuityStatus">82%</strong>
-          </div>
-          <div>
-            <span>Evidence</span>
-            <strong id="evidenceStatus">4/4</strong>
-          </div>
-        </div>
       </header>
 
       <main class="studio-grid">
-        <aside class="mission-dock" aria-label="Resilience twin controls">
-          <section class="dock-section">
-            <div class="section-heading">
-              <span>Sectors</span>
-              <strong id="missionCode">CM-32</strong>
+        <header class="studio-toolbar" id="overview" tabindex="-1">
+          <div>
+            <p class="eyebrow" id="sectorLabel">Hospital Network</p>
+            <h1 id="missionTitle">Care continuity twin for an autonomous hospital</h1>
+            <p id="missionBrief">Model patient identity, ward devices, clinical agents, and offline recovery as one living defensive system before disruption reaches care delivery.</p>
+          </div>
+          <div class="status-strip" aria-label="Twin posture summary">
+            <div>
+              <span>Integrity</span>
+              <strong id="integrityStatus">74%</strong>
             </div>
-            <label class="field-row" for="missionSearch">
-              <span>Find sector</span>
-              <input id="missionSearch" type="search" maxlength="48" placeholder="rail, hospital, grid…" autocomplete="off" spellcheck="false">
-            </label>
-            <div class="mission-list" id="missionButtons"></div>
-          </section>
+            <div>
+              <span>Decisions</span>
+              <strong id="decisionStatus">21</strong>
+            </div>
+            <div>
+              <span>Continuity</span>
+              <strong id="continuityStatus">82%</strong>
+            </div>
+            <div>
+              <span>Evidence</span>
+              <strong id="evidenceStatus">4/4</strong>
+            </div>
+          </div>
+        </header>
+        <aside class="control-rail" aria-label="Resilience twin controls">
+          <details id="mission-controls" class="control-disclosure" open>
+            <summary>Mission controls</summary>
+            <div class="mission-dock">
+              <section class="dock-section">
+                <div class="section-heading">
+                  <span>Sectors</span>
+                  <strong id="missionCode">CM-32</strong>
+                </div>
+                <label class="field-row" for="missionSearch">
+                  <span>Find sector</span>
+                  <input id="missionSearch" type="search" maxlength="48" placeholder="rail, hospital, grid…" autocomplete="off" spellcheck="false">
+                </label>
+                <div class="mission-list" id="missionButtons"></div>
+              </section>
 
-          <section class="dock-section">
-            <div class="section-heading">
-              <span>Decision Lens</span>
-              <strong id="lensLabel">Board</strong>
-            </div>
-            <div class="segmented" role="group" aria-label="Decision lens">
-              <button class="is-active" type="button" data-lens="board" aria-pressed="true">Board</button>
-              <button type="button" data-lens="soc" aria-pressed="false">SOC</button>
-              <button type="button" data-lens="legal" aria-pressed="false">Trust</button>
-            </div>
-          </section>
+              <section class="dock-section">
+                <div class="section-heading">
+                  <span>Decision Lens</span>
+                  <strong id="lensLabel">Board</strong>
+                </div>
+                <div class="segmented" role="group" aria-label="Decision lens">
+                  <button class="is-active" type="button" data-lens="board" aria-pressed="true">Board</button>
+                  <button type="button" data-lens="soc" aria-pressed="false">SOC</button>
+                  <button type="button" data-lens="legal" aria-pressed="false">Trust</button>
+                </div>
+              </section>
 
-          <section class="dock-section">
-            <div class="section-heading">
-              <span>Horizon</span>
-              <strong id="horizonLabel">90d</strong>
-            </div>
-            <div class="segmented" role="group" aria-label="Future horizon">
-              <button type="button" data-horizon="30" aria-pressed="false">30d</button>
-              <button class="is-active" type="button" data-horizon="90" aria-pressed="true">90d</button>
-              <button type="button" data-horizon="180" aria-pressed="false">180d</button>
-            </div>
-          </section>
+              <section class="dock-section">
+                <div class="section-heading">
+                  <span>Horizon</span>
+                  <strong id="horizonLabel">90d</strong>
+                </div>
+                <div class="segmented" role="group" aria-label="Future horizon">
+                  <button type="button" data-horizon="30" aria-pressed="false">30d</button>
+                  <button class="is-active" type="button" data-horizon="90" aria-pressed="true">90d</button>
+                  <button type="button" data-horizon="180" aria-pressed="false">180d</button>
+                </div>
+              </section>
 
-          <section class="dock-section">
-            <div class="section-heading">
-              <span>Pressure</span>
-              <strong id="pressureValue">52</strong>
-            </div>
-            <label class="range-row">
-              <span>Agent authority</span>
-              <input id="agentRange" type="range" min="0" max="100" value="52">
-            </label>
-            <label class="range-row">
-              <span>Supplier coupling</span>
-              <input id="supplierRange" type="range" min="0" max="100" value="44">
-            </label>
-            <label class="range-row">
-              <span>Data gravity</span>
-              <input id="dataRange" type="range" min="0" max="100" value="61">
-            </label>
-          </section>
+              <section class="dock-section">
+                <div class="section-heading">
+                  <span>Pressure</span>
+                  <strong id="pressureValue">52</strong>
+                </div>
+                <div class="range-row">
+                  <label for="agentRange">Agent authority</label>
+                  <output id="agentValue" for="agentRange" aria-hidden="true">52</output>
+                  <input id="agentRange" type="range" min="0" max="100" value="52">
+                </div>
+                <div class="range-row">
+                  <label for="supplierRange">Supplier coupling</label>
+                  <output id="supplierValue" for="supplierRange" aria-hidden="true">44</output>
+                  <input id="supplierRange" type="range" min="0" max="100" value="44">
+                </div>
+                <div class="range-row">
+                  <label for="dataRange">Data gravity</label>
+                  <output id="dataValue" for="dataRange" aria-hidden="true">61</output>
+                  <input id="dataRange" type="range" min="0" max="100" value="61">
+                </div>
+              </section>
 
-          <section class="dock-section">
-            <div class="section-heading">
-              <span>Safeguards</span>
-              <strong id="coverageScore">78%</strong>
-            </div>
-            <label class="toggle-row">
-              <input type="checkbox" data-control="approvals" checked>
-              <span>Human approval gates</span>
-            </label>
-            <label class="toggle-row">
-              <input type="checkbox" data-control="recovery" checked>
-              <span>Offline recovery path</span>
-            </label>
-            <label class="toggle-row">
-              <input type="checkbox" data-control="attestation">
-              <span>Signed system evidence</span>
-            </label>
-            <label class="toggle-row">
-              <input type="checkbox" data-control="privacy" checked>
-              <span>Privacy review boundary</span>
-            </label>
-          </section>
+              <section class="dock-section">
+                <div class="section-heading">
+                  <span>Safeguards</span>
+                  <strong id="coverageScore">78%</strong>
+                </div>
+                <label class="toggle-row">
+                  <input type="checkbox" data-control="approvals" checked>
+                  <span>Human approval gates</span>
+                </label>
+                <label class="toggle-row">
+                  <input type="checkbox" data-control="recovery" checked>
+                  <span>Offline recovery path</span>
+                </label>
+                <label class="toggle-row">
+                  <input type="checkbox" data-control="attestation">
+                  <span>Signed system evidence</span>
+                </label>
+                <label class="toggle-row">
+                  <input type="checkbox" data-control="privacy" checked>
+                  <span>Privacy review boundary</span>
+                </label>
+              </section>
 
-          <section class="dock-section profile-dock" id="localProfileSection">
-            <div class="section-heading">
-              <span>Local Profile</span>
-              <strong id="profileState">Unsaved</strong>
-            </div>
-            <label class="field-row" for="profileNameInput">
-              <span>Profile name</span>
-              <input id="profileNameInput" type="text" maxlength="48" placeholder="e.g. Hospital Q1 board" autocomplete="off" spellcheck="false">
-            </label>
-            <div class="profile-actions profile-actions-primary">
-              <button class="utility-button" id="saveProfileButton" type="button" title="Save twin profile under current name">
-                <span aria-hidden="true">S</span>
-                <strong>Save</strong>
-              </button>
-              <button class="utility-button" id="saveAsProfileButton" type="button" title="Save twin profile as a new named profile">
-                <span aria-hidden="true">A</span>
-                <strong>Save As</strong>
-              </button>
-            </div>
-            <div class="profile-list-wrap">
-              <span class="field-label">Saved profiles</span>
-              <ul class="profile-list" id="profileList" aria-label="Saved twin profiles"></ul>
-            </div>
-            <div class="profile-actions profile-actions-io">
-              <button class="utility-button" id="exportPortfolioButton" type="button" title="Export all profiles and current state as JSON">
-                <span aria-hidden="true">↑</span>
-                <strong>Export</strong>
-              </button>
-              <button class="utility-button" id="importPortfolioButton" type="button" title="Import twin portfolio from JSON">
-                <span aria-hidden="true">↓</span>
-                <strong>Import</strong>
-              </button>
-              <input id="importPortfolioInput" type="file" accept="application/json,.json" hidden>
-            </div>
-          </section>
+              <section class="dock-section profile-dock" id="localProfileSection">
+                <div class="section-heading">
+                  <span>Local Profile</span>
+                  <strong id="profileState" role="status">Unsaved</strong>
+                </div>
+                <label class="field-row" for="profileNameInput">
+                  <span>Profile name</span>
+                  <input id="profileNameInput" type="text" maxlength="48" placeholder="e.g. Hospital Q1 board" autocomplete="off" spellcheck="false">
+                </label>
+                <div class="profile-actions profile-actions-primary">
+                  <button class="utility-button" id="saveProfileButton" type="button" title="Save twin profile under current name">
+                    <span aria-hidden="true">S</span>
+                    <strong>Save</strong>
+                  </button>
+                  <button class="utility-button" id="saveAsProfileButton" type="button" title="Save twin profile as a new named profile">
+                    <span aria-hidden="true">A</span>
+                    <strong>Save As</strong>
+                  </button>
+                </div>
+                <div class="profile-list-wrap">
+                  <span class="field-label">Saved profiles</span>
+                  <ul class="profile-list" id="profileList" aria-label="Saved twin profiles"></ul>
+                </div>
+                <div class="profile-actions profile-actions-io">
+                  <button class="utility-button" id="exportPortfolioButton" type="button" title="Export all profiles and current state as JSON">
+                    <span aria-hidden="true">↑</span>
+                    <strong>Export</strong>
+                  </button>
+                  <button class="utility-button" id="importPortfolioButton" type="button" title="Import twin portfolio from JSON">
+                    <span aria-hidden="true">↓</span>
+                    <strong>Import</strong>
+                  </button>
+                  <input id="importPortfolioInput" type="file" accept="application/json,.json" hidden>
+                </div>
+              </section>
 
-          <section class="dock-section snapshot-dock" id="snapshotSection">
-            <div class="section-heading">
-              <span>Snapshots</span>
-              <strong id="snapshotCount">0</strong>
+              <section class="dock-section snapshot-dock" id="snapshotSection">
+                <div class="section-heading">
+                  <span>Snapshots</span>
+                  <strong id="snapshotCount">0</strong>
+                </div>
+                <label class="field-row" for="snapshotNameInput">
+                  <span>Snapshot name</span>
+                  <input id="snapshotNameInput" type="text" maxlength="48" placeholder="e.g. Pre-rehearsal baseline" autocomplete="off" spellcheck="false">
+                </label>
+                <div class="profile-actions">
+                  <button class="utility-button" id="captureSnapshotButton" type="button" title="Capture scores and settings snapshot">
+                    <span aria-hidden="true">C</span>
+                    <strong>Snapshot</strong>
+                  </button>
+                  <button class="utility-button" id="compareSnapshotsButton" type="button" title="Compare two snapshots">
+                    <span aria-hidden="true">Δ</span>
+                    <strong>Compare</strong>
+                  </button>
+                </div>
+                <ul class="snapshot-list" id="snapshotList" aria-label="Captured snapshots"></ul>
+              </section>
             </div>
-            <label class="field-row" for="snapshotNameInput">
-              <span>Snapshot name</span>
-              <input id="snapshotNameInput" type="text" maxlength="48" placeholder="e.g. Pre-rehearsal baseline" autocomplete="off" spellcheck="false">
-            </label>
-            <div class="profile-actions">
-              <button class="utility-button" id="captureSnapshotButton" type="button" title="Capture scores and settings snapshot">
-                <span aria-hidden="true">C</span>
-                <strong>Snapshot</strong>
-              </button>
-              <button class="utility-button" id="compareSnapshotsButton" type="button" title="Compare two snapshots">
-                <span aria-hidden="true">Δ</span>
-                <strong>Compare</strong>
-              </button>
-            </div>
-            <ul class="snapshot-list" id="snapshotList" aria-label="Captured snapshots"></ul>
-          </section>
+          </details>
         </aside>
 
         <section class="twin-workspace" aria-label="Cyber resilience twin">
-          <div class="studio-toolbar">
-            <div>
-              <p class="eyebrow" id="sectorLabel">Hospital Network</p>
-              <h1 id="missionTitle">Care continuity twin for an autonomous hospital</h1>
-              <p id="missionBrief">Model patient identity, ward devices, clinical agents, and offline recovery as one living defensive system before disruption reaches care delivery.</p>
+          <div class="toolbar-actions" id="twin">
+            <h2>System twin</h2>
+            <div class="toolbar-group" role="group" aria-label="Analysis">
+              <button class="icon-button is-wide" id="sweepButton" type="button" aria-label="Agent pressure sweep" title="Agent pressure sweep">
+                <span aria-hidden="true">Sweep</span>
+              </button>
+              <button class="icon-button is-wide" id="gapsButton" type="button" aria-label="Plan safeguards" title="Plan safeguards" aria-haspopup="dialog">
+                <span aria-hidden="true">Plan</span>
+              </button>
+              <button class="icon-button is-wide" id="compareMissionsButton" type="button" aria-label="Compare missions" title="Compare missions at current sliders">
+                <span aria-hidden="true">Compare</span>
+              </button>
+              <button class="icon-button is-wide" id="heatToggle" type="button" aria-label="Node weight heatmap" title="Color nodes by weight" aria-pressed="false">
+                <span aria-hidden="true">Heat</span>
+              </button>
+              <button class="icon-button" id="helpButton" type="button" aria-label="Keyboard help" title="Help (?)">
+                <span aria-hidden="true">?</span>
+              </button>
             </div>
-            <div class="toolbar-actions">
-              <div class="toolbar-group" role="group" aria-label="Tabletop rehearsal">
-                <button class="icon-button" id="rehearseButton" type="button" aria-label="Rehearse" title="Rehearse from first beat">
-                  <span aria-hidden="true">R</span>
-                </button>
-                <button class="icon-button" id="nextBeatButton" type="button" aria-label="Next beat" title="Next beat (])">
-                  <span aria-hidden="true">N</span>
-                </button>
-                <button class="icon-button" id="resetRehearsalButton" type="button" aria-label="Reset rehearsal" title="Reset rehearsal">
-                  <span aria-hidden="true">0</span>
-                </button>
-              </div>
+            <details class="packet-tools">
+              <summary>Policy packet</summary>
               <div class="toolbar-group" role="group" aria-label="Packet export">
                 <button class="icon-button" id="exportButton" type="button" aria-label="Export policy packet JSON" title="Export JSON">
-                  <span aria-hidden="true">E</span>
+                  <span aria-hidden="true">JSON</span>
                 </button>
                 <button class="icon-button" id="signPacketButton" type="button" aria-label="Sign policy packet" title="Sign packet (S)">
-                  <span aria-hidden="true">S</span>
+                  <span aria-hidden="true">Sign</span>
                 </button>
+                <button class="icon-button is-wide" id="verifyPacketButton" type="button" aria-label="Verify policy packet" title="Verify a downloaded JSON packet">Verify</button>
                 <button class="icon-button is-wide" id="csvExportButton" type="button" aria-label="Export policy packet CSV" title="Export CSV">
                   <span aria-hidden="true">CSV</span>
                 </button>
@@ -219,42 +243,32 @@
                   <span aria-hidden="true">MD</span>
                 </button>
                 <button class="icon-button" id="printReportButton" type="button" aria-label="Print board-level risk report" title="Print report">
-                  <span aria-hidden="true">P</span>
+                  <span aria-hidden="true">Print</span>
                 </button>
                 <button class="icon-button" id="shareScenarioButton" type="button" aria-label="Copy shareable scenario link" title="Copy share link">
-                  <span aria-hidden="true">L</span>
+                  <span aria-hidden="true">Share link</span>
                 </button>
               </div>
-              <div class="toolbar-group" role="group" aria-label="Analysis">
-                <button class="icon-button is-wide" id="sweepButton" type="button" aria-label="Agent pressure sweep" title="Agent pressure sweep">
-                  <span aria-hidden="true">Sweep</span>
-                </button>
-                <button class="icon-button is-wide" id="gapsButton" type="button" aria-label="Control gap deltas" title="Control flip gaps">
-                  <span aria-hidden="true">Gaps</span>
-                </button>
-                <button class="icon-button is-wide" id="compareMissionsButton" type="button" aria-label="Compare missions" title="Compare missions at current sliders">
-                  <span aria-hidden="true">Compare</span>
-                </button>
-                <button class="icon-button is-wide" id="heatToggle" type="button" aria-label="Node weight heatmap" title="Color nodes by weight" aria-pressed="false">
-                  <span aria-hidden="true">Heat</span>
-                </button>
-                <button class="icon-button" id="helpButton" type="button" aria-label="Keyboard help" title="Help (?)">
-                  <span aria-hidden="true">?</span>
-                </button>
-              </div>
-            </div>
+            </details>
           </div>
 
           <div class="stage-grid">
             <section class="twin-panel" aria-label="Live system twin">
-              <canvas id="twinCanvas" width="1200" height="760"></canvas>
-              <div class="twin-overlay">
-                <span class="overlay-kicker">Crown jewel</span>
-                <span id="crownLabel">Patient continuity ledger</span>
-                <strong id="promiseLabel">No patient loses care context</strong>
-                <small id="mapTelemetry">6 assets, 6 trust paths</small>
+              <div class="twin-map">
+                <canvas id="twinCanvas" width="1200" height="760" role="img" aria-label="Mission assets and trust paths" aria-describedby="mapTelemetry"></canvas>
+                <div class="hud-corners" aria-hidden="true"></div>
               </div>
-              <div class="hud-corners" aria-hidden="true"></div>
+              <div class="twin-overlay">
+                <div>
+                  <span class="overlay-kicker">Crown jewel</span>
+                  <strong id="crownLabel">Patient continuity ledger</strong>
+                </div>
+                <p id="promiseLabel">No patient loses care context</p>
+                <details class="map-details">
+                  <summary>Map details</summary>
+                  <p id="mapTelemetry">6 assets, 6 trust paths</p>
+                </details>
+              </div>
             </section>
 
             <aside class="decision-panel" aria-label="Decision packet">
@@ -279,24 +293,34 @@
                   <strong id="safeguardMetric">78%</strong>
                 </div>
                 <div>
-                  <span>Window</span>
+                  <span>Recovery window</span>
                   <strong id="recoveryWindow">32m</strong>
                 </div>
                 <div>
-                  <span>Index</span>
+                  <span>Resilience index</span>
                   <strong id="resilienceMetric">74</strong>
                 </div>
               </div>
-              <div class="csf-panel" id="csfPanel" aria-label="NIST CSF 2.0"></div>
-              <div class="horizon-strip" id="horizonStrip" aria-label="Horizon integrity"></div>
-              <p class="horizon-drop" id="horizonDrop"></p>
-              <p class="horizon-drop" id="continuityDrop"></p>
-              <p class="horizon-drop">Dominant pressure <strong id="dominantPressure"></strong></p>
-              <div class="watch-list" id="watchList" aria-label="Operator watch list"></div>
-              <div class="watch-list" id="faultPanel" aria-label="Continuity faults"></div>
             </aside>
           </div>
 
+          <section id="posture" aria-labelledby="posture-title">
+            <h2 class="workspace-heading" id="posture-title">Posture analysis</h2>
+            <div class="analysis-grid">
+              <div class="csf-panel" id="csfPanel" aria-label="NIST CSF 2.0"></div>
+              <section class="horizon-card" aria-label="Horizon forecast">
+                <h3>Horizon forecast</h3>
+                <div class="horizon-strip" id="horizonStrip" aria-label="Horizon integrity"></div>
+                <p class="horizon-drop" id="horizonDrop"></p>
+                <p class="horizon-drop" id="continuityDrop"></p>
+                <p class="horizon-drop">Dominant pressure <strong id="dominantPressure"></strong></p>
+              </section>
+              <div class="watch-list" id="watchList" aria-label="Operator watch list"></div>
+              <div class="watch-list" id="faultPanel" aria-label="Continuity faults"></div>
+            </div>
+          </section>
+
+          <h2 class="workspace-heading" id="briefing">Mission briefing</h2>
           <div class="briefing-grid">
             <section class="briefing-panel playbook-panel" aria-label="Continuity playbook">
               <div class="panel-heading">
@@ -310,6 +334,17 @@
               <div class="panel-heading">
                 <span>Tabletop Timeline</span>
                 <strong id="timelineClock">42m</strong>
+              </div>
+              <div class="toolbar-group" role="group" aria-label="Tabletop rehearsal">
+                <button class="icon-button" id="rehearseButton" type="button" aria-label="Rehearse" title="Rehearse from first beat">
+                  <span aria-hidden="true">Rehearse</span>
+                </button>
+                <button class="icon-button" id="nextBeatButton" type="button" aria-label="Next beat" title="Next beat (])">
+                  <span aria-hidden="true">Next beat</span>
+                </button>
+                <button class="icon-button" id="resetRehearsalButton" type="button" aria-label="Reset rehearsal" title="Reset rehearsal">
+                  <span aria-hidden="true">Reset</span>
+                </button>
               </div>
               <ol class="timeline-list" id="timelineList"></ol>
             </section>
@@ -335,7 +370,7 @@
                 <span>Evidence Ledger</span>
                 <strong id="evidenceCount">4 items</strong>
               </div>
-              <canvas id="continuityCanvas" width="620" height="260"></canvas>
+              <canvas id="continuityCanvas" width="620" height="260" role="img" aria-label="Continuity forecast"></canvas>
               <div class="evidence-list" id="evidenceList"></div>
             </section>
           </div>
@@ -367,6 +402,23 @@
         </div>
       </div>
 
+      <div class="modal-backdrop" id="verifyPacketModal" hidden>
+        <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="verifyPacketTitle">
+          <div class="modal-header">
+            <h2 id="verifyPacketTitle">Verify policy packet</h2>
+            <button class="icon-button" id="closeVerifyPacket" type="button" aria-label="Close packet verification">
+              <span aria-hidden="true">×</span>
+            </button>
+          </div>
+          <p class="muted-copy">Check a downloaded packet’s SHA-256 digest and any device signature. The file stays in this browser.</p>
+          <label class="field-row" for="verifyPacketInput">
+            <span>Policy packet (.json)</span>
+            <input id="verifyPacketInput" type="file" accept=".json,application/json">
+          </label>
+          <div class="compare-results" id="verifyPacketResult" role="status" aria-atomic="true"></div>
+        </div>
+      </div>
+
       <div class="modal-backdrop" id="sweepModal" hidden>
         <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="sweepModalTitle">
           <div class="modal-header">
@@ -383,13 +435,30 @@
       <div class="modal-backdrop" id="gapsModal" hidden>
         <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="gapsModalTitle">
           <div class="modal-header">
-            <h2 id="gapsModalTitle">Control gaps</h2>
-            <button class="icon-button" id="closeGapsModal" type="button" aria-label="Close gaps dialog" title="Close">
+            <h2 id="gapsModalTitle">Safeguard planner</h2>
+            <button class="icon-button" id="closeGapsModal" type="button" aria-label="Close safeguard planner" title="Close">
               <span aria-hidden="true">×</span>
             </button>
           </div>
-          <p class="muted-copy">Flip each safeguard in isolation and score the dock twin. Δ integrity is flipped minus current.</p>
-          <div id="gapsTable"></div>
+          <div class="safeguard-plan">
+            <p class="muted-copy" id="planContext"></p>
+            <fieldset aria-describedby="planHint">
+              <legend>Planned safeguards</legend>
+              <p class="muted-copy" id="planHint">Choose the safeguards for your plan. Each option shows how switching it alone would affect integrity.</p>
+              <div id="gapsTable"></div>
+            </fieldset>
+            <table class="compare-table" aria-live="polite" aria-atomic="true">
+              <caption>Combined outcome</caption>
+              <thead>
+                <tr><th scope="col">Metric</th><th scope="col">Live</th><th scope="col">Planned</th><th scope="col">Change</th></tr>
+              </thead>
+              <tbody id="planResults"></tbody>
+            </table>
+            <div class="plan-actions">
+              <button class="icon-button is-wide" id="discardPlan" type="button">Discard</button>
+              <button class="icon-button is-wide" id="applyPlan" type="button" disabled>Apply to twin</button>
+            </div>
+          </div>
         </div>
       </div>
 

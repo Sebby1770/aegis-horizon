@@ -22,14 +22,14 @@ const PRESSURE_KEYS = ["agent", "supplier", "data"];
 
 /** A 0-100 percentage metric. */
 function toScore(value) {
-  const number = Number(value);
+  const number = typeof value === "number" || typeof value === "string" ? Number(value) : 0;
   if (!Number.isFinite(number)) return 0;
   return Math.max(0, Math.min(100, Math.round(number)));
 }
 
 /** A non-negative count with no upper bound (decision load). */
 function toCount(value) {
-  const number = Number(value);
+  const number = typeof value === "number" || typeof value === "string" ? Number(value) : 0;
   return Number.isFinite(number) && number > 0 ? Math.round(number) : 0;
 }
 
@@ -75,18 +75,20 @@ export function sanitizeSnapshot(snap, index = 0, catalogs = {}) {
 
   // Catalog-backed fields are kept only when this build actually has them, so a
   // stale or hostile file cannot smuggle an unknown key into a lookup.
-  if (has(catalogs.missions, snap.mission)) clean.mission = snap.mission;
-  if (has(catalogs.lenses, snap.lens)) clean.lens = snap.lens;
-  if (has(catalogs.horizons, String(snap.horizon))) clean.horizon = Number(snap.horizon);
+  if (typeof snap.mission === "string" && has(catalogs.missions, snap.mission)) clean.mission = snap.mission;
+  if (typeof snap.lens === "string" && has(catalogs.lenses, snap.lens)) clean.lens = snap.lens;
+  if (["string", "number"].includes(typeof snap.horizon) && has(catalogs.horizons, snap.horizon)) clean.horizon = Number(snap.horizon);
 
   return clean;
 }
 
 /** Sanitises a whole list, dropping unusable rows and enforcing the cap. */
-export function sanitizeSnapshotList(list, catalogs = {}) {
-  if (!Array.isArray(list)) return [];
-  return list
-    .map((snap, index) => sanitizeSnapshot(snap, index, catalogs))
-    .filter(Boolean)
-    .slice(0, MAX_SNAPSHOTS);
+export function sanitizeSnapshotList(list, catalogs = {}, limit = MAX_SNAPSHOTS) {
+  const clean = [];
+  if (!Array.isArray(list)) return clean;
+  for (let i = 0; i < list.length && clean.length < limit; i++) {
+    const snapshot = sanitizeSnapshot(list[i], i, catalogs);
+    if (snapshot) clean.push(snapshot);
+  }
+  return clean;
 }

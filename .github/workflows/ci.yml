@@ -19,3 +19,11 @@ jobs:
 
       - name: Validate catalogs and run the scoring suite
         run: npm test
+
+      - name: Install browser test tooling
+        run: |
+          npm ci
+          npx playwright install --with-deps --only-shell chromium
+
+      - name: Exercise desktop and mobile workflows
+        run: npm run test:browser

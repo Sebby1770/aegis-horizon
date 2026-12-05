@@ -1,6 +1,9 @@
 import { controlWeights, horizonProfiles, lenses, missions } from "./data.js";
 import { readScenarioFromUrl, scenarioUrl } from "./share.js";
-import { sanitizeSnapshotList } from "./sanitize.js";
+import { MAX_SNAPSHOTS, sanitizeSnapshotList } from "./sanitize.js";
+import {
+  DEFAULT_CONTROLS, DEFAULT_PRESSURE, DEFAULT_PROFILE_NAME, mergePortfolio, readPortfolio, sanitizeName
+} from "./portfolio.js";
 import { focusableWithin, nextFocusTarget } from "./focus.js";
 import {
   techniqueCatalog,
@@ -8,10 +11,12 @@ import {
 } from "./techniques.js";
 import {
   canonicalJsonBytes,
+  digestPacketPayload,
   ensureDeviceKeys,
   exportPublicJwk,
   PACKET_ALG,
   signPacket,
+  verifyExportedPacket,
   webCryptoAvailable
 } from "./sign.js";
 import {
@@ -61,35 +66,26 @@ const portfolioStorageKey = "aegis-horizon-portfolio-v1";
 /** Comparison snapshots store. */
 const snapshotsStorageKey = "aegis-horizon-snapshots-v1";
 
-const DEFAULT_PROFILE_NAME = "Default";
-
 const state = {
   mission: "caremesh",
   lens: "board",
   horizon: 90,
-  pressure: {
-    agent: 52,
-    supplier: 44,
-    data: 61
-  },
-  controls: {
-    approvals: true,
-    recovery: true,
-    attestation: false,
-    privacy: true
-  },
+  pressure: { ...DEFAULT_PRESSURE },
+  controls: { ...DEFAULT_CONTROLS },
   activeProfileName: DEFAULT_PROFILE_NAME,
   pulse: 0,
   frameTime: 0,
-  lastPacketDigest: null,
   rehearsalStep: 0,
   heat: false,
-  missionQuery: "",
-  packetSigned: false
+  missionQuery: ""
 };
 
+let lastExportedPacket = null;
+
+const initialProfile = profilePayload();
+
 /** In-memory portfolio: { [name]: profilePayload } */
-let portfolio = {};
+let portfolio = Object.create(null);
 
 /** In-memory snapshots: Array<{ id, name, capturedAt, ...metrics }> */
 let snapshots = [];
@@ -108,6 +104,9 @@ const els = {
   lensLabel: document.querySelector("#lensLabel"),
   horizonLabel: document.querySelector("#horizonLabel"),
   pressureValue: document.querySelector("#pressureValue"),
+  agentValue: document.querySelector("#agentValue"),
+  supplierValue: document.querySelector("#supplierValue"),
+  dataValue: document.querySelector("#dataValue"),
   coverageScore: document.querySelector("#coverageScore"),
   integrityStatus: document.querySelector("#integrityStatus"),
   decisionStatus: document.querySelector("#decisionStatus"),
@@ -155,6 +154,11 @@ const els = {
   resetRehearsalButton: document.querySelector("#resetRehearsalButton"),
   exportButton: document.querySelector("#exportButton"),
   signPacketButton: document.querySelector("#signPacketButton"),
+  verifyPacketButton: document.querySelector("#verifyPacketButton"),
+  verifyPacketModal: document.querySelector("#verifyPacketModal"),
+  closeVerifyPacket: document.querySelector("#closeVerifyPacket"),
+  verifyPacketInput: document.querySelector("#verifyPacketInput"),
+  verifyPacketResult: document.querySelector("#verifyPacketResult"),
   csvExportButton: document.querySelector("#csvExportButton"),
   markdownExportButton: document.querySelector("#markdownExportButton"),
   printReportButton: document.querySelector("#printReportButton"),
@@ -203,6 +207,10 @@ const els = {
   gapsModal: document.querySelector("#gapsModal"),
   closeGapsModal: document.querySelector("#closeGapsModal"),
   gapsTable: document.querySelector("#gapsTable"),
+  planContext: document.querySelector("#planContext"),
+  planResults: document.querySelector("#planResults"),
+  applyPlan: document.querySelector("#applyPlan"),
+  discardPlan: document.querySelector("#discardPlan"),
   missionCompareModal: document.querySelector("#missionCompareModal"),
   closeMissionCompareModal: document.querySelector("#closeMissionCompareModal"),
   missionCompareSelectA: document.querySelector("#missionCompareSelectA"),
@@ -314,14 +322,6 @@ function escapeHtml(value) {
   });
 }
 
-function sanitizeName(raw, fallback = DEFAULT_PROFILE_NAME) {
-  const cleaned = String(raw ?? "")
-    .trim()
-    .replace(/\s+/g, " ")
-    .slice(0, 48);
-  return cleaned || fallback;
-}
-
 /**
  * Coerces a value that must render as a number.
  *
@@ -424,8 +424,9 @@ function renderFaultPanel() {
 
 function renderSignStatus() {
   if (!els.signStatus) return;
-  els.signStatus.textContent = state.packetSigned ? "Packet signed" : "Unsigned packet";
-  els.signStatus.classList.toggle("is-signed", Boolean(state.packetSigned));
+  const signed = Boolean(lastExportedPacket?.signed);
+  els.signStatus.textContent = lastExportedPacket ? (signed ? "Last export signed" : "Last export unsigned") : "No packet exported";
+  els.signStatus.classList.toggle("is-signed", signed);
 }
 
 function renderMissionButtons() {
@@ -497,6 +498,7 @@ function renderTimeline() {
     return { minutes, action, index };
   });
   const current = beats[step];
+  const keepBeatFocus = els.timelineList.contains(document.activeElement);
   els.timelineClock.textContent = current
     ? `${String(current.minutes).padStart(2, "0")}m`
     : `${recoveryWindow()}m`;
@@ -504,13 +506,16 @@ function renderTimeline() {
     .map((beat) => {
       const active = beat.index === step;
       return `
-        <li${active ? ' class="is-active" aria-current="step"' : ""} data-beat="${beat.index}">
-          <span>${String(beat.minutes).padStart(2, "0")}m</span>
-          <p>${escapeHtml(beat.action)}</p>
+        <li${active ? ' class="is-active"' : ""}>
+          <button type="button" data-beat="${beat.index}"${active ? ' aria-current="step"' : ""}>
+            <span class="beat-time">${String(beat.minutes).padStart(2, "0")}m</span>
+            <span>${escapeHtml(beat.action)}</span>
+          </button>
         </li>
       `;
     })
     .join("");
+  if (keepBeatFocus) els.timelineList.querySelector('[aria-current="step"]')?.focus({ preventScroll: true });
 }
 
 function renderSignals() {
@@ -538,7 +543,7 @@ function renderEvidence() {
       const complete = index < ready;
       return `
         <article class="evidence-row" data-ready="${complete}">
-          <span aria-hidden="true">${complete ? "OK" : "..."}</span>
+          <span>${complete ? "Ready" : "Open"}</span>
           <strong>${escapeHtml(item)}</strong>
         </article>
       `;
@@ -569,6 +574,9 @@ function renderDashboard() {
   els.lensLabel.textContent = lens().label;
   els.horizonLabel.textContent = horizon().label;
   els.pressureValue.textContent = String(pressureScore());
+  els.agentValue.value = String(state.pressure.agent);
+  els.supplierValue.value = String(state.pressure.supplier);
+  els.dataValue.value = String(state.pressure.data);
   els.coverageScore.textContent = `${cover}%`;
 
   els.integrityStatus.textContent = `${score}%`;
@@ -863,7 +871,8 @@ function drawTwin() {
 
   nodes.forEach((node, index) => {
     const nodeScore = clamp(node.weight * 100 + pressureScore() * 0.18 - coverage() * 0.08, 5, 98);
-    const radius = 19 + node.weight * 17 + Math.sin(pulse * 0.035 + index) * 1.8;
+    const nodeScale = Math.min(1, width / 540);
+    const radius = (19 + node.weight * 17 + Math.sin(pulse * 0.035 + index) * 1.8) * nodeScale;
     const color = state.heat ? nodeHeatColor(node.weight) : (typeColor[node.type] ?? colors.cyan);
 
     twinCtx.save();
@@ -888,7 +897,9 @@ function drawTwin() {
     twinCtx.fillStyle = colors.text;
     twinCtx.font = "800 12px Inter, ui-sans-serif, system-ui, sans-serif";
     twinCtx.textAlign = "center";
-    twinCtx.fillText(node.label, node.px, node.py + radius + 22);
+    const labelHalfWidth = twinCtx.measureText(node.label).width / 2 + 4;
+    const labelX = clamp(node.px, labelHalfWidth, width - labelHalfWidth);
+    twinCtx.fillText(node.label, labelX, node.py + radius + 16);
     twinCtx.fillStyle = colors.muted;
     twinCtx.font = "700 11px Inter, ui-sans-serif, system-ui, sans-serif";
     twinCtx.fillText(`${Math.round(nodeScore)}%`, node.px, node.py + 4);
@@ -945,6 +956,7 @@ function drawContinuity() {
   const width = rect.width;
   const height = rect.height;
   const data = futureSeries();
+  els.continuityCanvas.setAttribute("aria-label", `Continuity forecast scores out of 100: ${data.map(Math.round).join(", ")}.`);
   const padding = 24;
   const innerWidth = width - padding * 2;
   const innerHeight = height - padding * 2;
@@ -988,6 +1000,7 @@ function drawContinuity() {
 
 /** Applies a decoded scenario to live state and redraws everything. */
 function applyScenario(scenario) {
+  state.rehearsalStep = 0;
   state.mission = scenario.mission;
   state.lens = scenario.lens;
   state.horizon = scenario.horizon;
@@ -1006,7 +1019,7 @@ async function shareScenario() {
   } catch {
     // Clipboard access needs a secure context and permission; falling back to
     // the address bar still gives the reader something to copy by hand.
-    window.location.hash = new URL(url).hash;
+    window.history.replaceState(null, "", url);
     markProfileState("Link in URL");
   }
 }
@@ -1037,7 +1050,7 @@ function loadScenarioFromUrl() {
 }
 
 function markProfileState(label) {
-  els.profileState.textContent = label;
+  if (els.profileState.textContent !== label) els.profileState.textContent = label;
 }
 
 function markProfileChanged() {
@@ -1056,26 +1069,12 @@ function profilePayload() {
 }
 
 function applyProfile(profile) {
-  if (!missions[profile.mission] || !lenses[profile.lens] || !horizonProfiles[profile.horizon]) {
-    return false;
-  }
-
   state.mission = profile.mission;
   state.lens = profile.lens;
-  state.horizon = Number(profile.horizon);
-  state.pressure = {
-    agent: clamp(Number(profile.pressure?.agent ?? state.pressure.agent), 0, 100),
-    supplier: clamp(Number(profile.pressure?.supplier ?? state.pressure.supplier), 0, 100),
-    data: clamp(Number(profile.pressure?.data ?? state.pressure.data), 0, 100)
-  };
-  state.controls = {
-    approvals: Boolean(profile.controls?.approvals),
-    recovery: Boolean(profile.controls?.recovery),
-    attestation: Boolean(profile.controls?.attestation),
-    privacy: Boolean(profile.controls?.privacy)
-  };
+  state.horizon = profile.horizon;
+  state.pressure = { ...profile.pressure };
+  state.controls = { ...profile.controls };
   state.rehearsalStep = 0;
-  return true;
 }
 
 function updateControlsFromState() {
@@ -1092,19 +1091,57 @@ function updateControlsFromState() {
   setPressed([...document.querySelectorAll("[data-horizon]")], state.horizon, "horizon");
 }
 
-function persistPortfolio() {
+function readLocalJson(key) {
+  const raw = window.localStorage.getItem(key);
+  if (raw == null) return null;
   try {
-    const payload = {
-      version: 1,
-      activeProfile: state.activeProfileName,
-      profiles: portfolio,
-      current: profilePayload()
-    };
-    window.localStorage.setItem(portfolioStorageKey, JSON.stringify(payload));
-    return true;
+    return JSON.parse(raw);
   } catch {
-    return false;
+    return null;
   }
+}
+
+function initialWorkspace() {
+  const current = initialProfile;
+  const profiles = Object.assign(Object.create(null), { [DEFAULT_PROFILE_NAME]: current });
+  return { version: 1, profiles, current, activeProfile: DEFAULT_PROFILE_NAME, snapshots: [] };
+}
+
+function readLocalWorkspace() {
+  const data = readLocalJson(portfolioStorageKey);
+  const restored = readPortfolio(data, catalogs());
+  const workspace = restored ?? readPortfolio(readLocalJson(legacyProfileKey), catalogs()) ?? initialWorkspace();
+  if (!restored || !Array.isArray(data.snapshots)) {
+    workspace.snapshots = sanitizeSnapshotList(readLocalJson(snapshotsStorageKey), catalogs());
+  }
+  return workspace;
+}
+
+// Write the complete workspace in one storage operation. The visible lists change
+// only after storage accepts the record, including when an import exceeds quota.
+async function commitWorkspace(edit) {
+  const write = () => {
+    const next = edit(readLocalWorkspace());
+    window.localStorage.setItem(portfolioStorageKey, JSON.stringify(next));
+    portfolio = next.profiles;
+    snapshots = next.snapshots;
+    return next;
+  };
+  try {
+    // Coordinate read/modify/write operations across open twins on this origin.
+    return navigator.locks ? await navigator.locks.request(portfolioStorageKey, write) : write();
+  } catch {
+    markProfileState("Could not save locally");
+    return null;
+  }
+}
+
+function showActiveProfile(workspace) {
+  state.activeProfileName = workspace.activeProfile;
+  els.profileNameInput.value = workspace.activeProfile;
+  applyProfile(workspace.current);
+  updateControlsFromState();
+  renderDashboard();
 }
 
 function renderProfileList() {
@@ -1136,17 +1173,17 @@ function renderProfileList() {
     .join("");
 }
 
-function saveProfile(forceName) {
+async function saveProfile(forceName) {
   const name = sanitizeName(forceName ?? els.profileNameInput.value, state.activeProfileName || DEFAULT_PROFILE_NAME);
+  const current = profilePayload();
+  if (!await commitWorkspace(workspace => {
+    workspace.profiles[name] = current;
+    return { ...workspace, activeProfile: name, current };
+  })) return;
   els.profileNameInput.value = name;
   state.activeProfileName = name;
-  portfolio[name] = profilePayload();
-  if (persistPortfolio()) {
-    markProfileState("Saved");
-    renderProfileList();
-  } else {
-    markProfileState("Blocked");
-  }
+  markProfileState("Saved");
+  renderProfileList();
 }
 
 function saveAsProfile() {
@@ -1163,103 +1200,58 @@ function saveAsProfile() {
   saveProfile(name);
 }
 
-function loadNamedProfile(name) {
-  const profile = portfolio[name];
-  if (!profile) {
-    markProfileState("Empty");
+async function loadNamedProfile(name) {
+  const workspace = await commitWorkspace(local => {
+    if (!local.profiles[name]) return local;
+    return { ...local, activeProfile: name, current: local.profiles[name] };
+  });
+  if (!workspace) return;
+  if (!portfolio[name]) {
+    renderProfileList();
+    markProfileState("Profile unavailable");
     return;
   }
-  if (!applyProfile(profile)) {
-    markProfileState("Invalid");
-    return;
-  }
-  state.activeProfileName = name;
-  els.profileNameInput.value = name;
-  updateControlsFromState();
-  renderDashboard();
-  persistPortfolio();
+  showActiveProfile(workspace);
   markProfileState("Loaded");
   renderProfileList();
 }
 
-function deleteNamedProfile(name) {
-  if (!portfolio[name]) return;
-  const confirmed = window.confirm(`Delete profile "${name}"?`);
-  if (!confirmed) return;
-  delete portfolio[name];
-  if (state.activeProfileName === name) {
-    state.activeProfileName = Object.keys(portfolio)[0] || DEFAULT_PROFILE_NAME;
-    els.profileNameInput.value = state.activeProfileName;
-  }
-  persistPortfolio();
+async function deleteNamedProfile(name) {
+  if (!portfolio[name] || !window.confirm(`Delete profile "${name}"?`)) return;
+  const deletingActive = state.activeProfileName === name;
+  const workspace = await commitWorkspace(local => {
+    delete local.profiles[name];
+    if (!deletingActive) return local;
+    const activeProfile = Object.keys(local.profiles)[0] ?? DEFAULT_PROFILE_NAME;
+    return { ...local, activeProfile, current: local.profiles[activeProfile] ?? profilePayload() };
+  });
+  if (!workspace) return;
+  if (deletingActive) showActiveProfile(workspace);
   markProfileState("Deleted");
   renderProfileList();
 }
 
-function migrateLegacyProfile() {
-  try {
-    const legacy = window.localStorage.getItem(legacyProfileKey);
-    if (!legacy) return;
-    const profile = JSON.parse(legacy);
-    if (profile && missions[profile.mission]) {
-      portfolio[DEFAULT_PROFILE_NAME] = {
-        mission: profile.mission,
-        lens: profile.lens ?? "board",
-        horizon: profile.horizon ?? 90,
-        pressure: profile.pressure ?? { ...state.pressure },
-        controls: profile.controls ?? { ...state.controls },
-        savedAt: profile.savedAt ?? new Date().toISOString()
-      };
-      state.activeProfileName = DEFAULT_PROFILE_NAME;
-      applyProfile(portfolio[DEFAULT_PROFILE_NAME]);
-    }
-    window.localStorage.removeItem(legacyProfileKey);
-  } catch {
-    // ignore corrupt legacy payload
-  }
-}
-
 function loadPortfolioFromStorage() {
+  let workspace;
   try {
-    const stored = window.localStorage.getItem(portfolioStorageKey);
-    if (!stored) {
-      migrateLegacyProfile();
-      if (Object.keys(portfolio).length === 0) {
-        portfolio[DEFAULT_PROFILE_NAME] = profilePayload();
-      }
-      persistPortfolio();
-      markProfileState(Object.keys(portfolio).length ? "Ready" : "Unsaved");
-      return;
+    workspace = readLocalWorkspace();
+    // Older releases saved snapshots separately. Keep both legacy records
+    // until the combined record is safely on disk.
+    const storage = window.localStorage;
+    if (storage.getItem(legacyProfileKey) !== null || storage.getItem(snapshotsStorageKey) !== null) {
+      storage.setItem(portfolioStorageKey, JSON.stringify(workspace));
+      storage.removeItem(legacyProfileKey);
+      storage.removeItem(snapshotsStorageKey);
     }
-
-    const data = JSON.parse(stored);
-    if (data?.profiles && typeof data.profiles === "object") {
-      portfolio = {};
-      Object.entries(data.profiles).forEach(([name, profile]) => {
-        if (profile && missions[profile.mission]) {
-          portfolio[sanitizeName(name)] = profile;
-        }
-      });
-    }
-
-    if (data?.current && missions[data.current.mission]) {
-      applyProfile(data.current);
-    } else if (data?.activeProfile && portfolio[data.activeProfile]) {
-      applyProfile(portfolio[data.activeProfile]);
-    }
-
-    state.activeProfileName = sanitizeName(
-      data?.activeProfile || Object.keys(portfolio)[0] || DEFAULT_PROFILE_NAME
-    );
-    markProfileState("Loaded");
+    markProfileState("Ready");
   } catch {
-    migrateLegacyProfile();
-    markProfileState("Local");
+    workspace ??= initialWorkspace();
+    markProfileState("Session only");
   }
-
-  if (Object.keys(portfolio).length === 0) {
-    portfolio[DEFAULT_PROFILE_NAME] = profilePayload();
-  }
+  portfolio = workspace.profiles;
+  snapshots = workspace.snapshots;
+  state.activeProfileName = workspace.activeProfile;
+  applyProfile(workspace.current);
 }
 
 function exportPortfolio() {
@@ -1285,115 +1277,45 @@ function exportPortfolio() {
   markProfileState("Exported");
 }
 
-function importPortfolioFile(file) {
-  const reader = new FileReader();
-  reader.onload = () => {
-    try {
-      const data = JSON.parse(String(reader.result));
-      if (!data || typeof data !== "object") throw new Error("invalid");
+async function importPortfolioFile(file) {
+  let incoming;
+  try {
+    // Apply the storage cap after matching existing snapshot IDs.
+    incoming = readPortfolio(JSON.parse(await file.text()), catalogs(), Infinity);
+  } catch {
+    // Unreadable files and malformed JSON share the same recovery path.
+  }
+  if (!incoming) {
+    markProfileState("Invalid portfolio");
+    return;
+  }
 
-      const incoming = data.profiles ?? (data.mission ? { [DEFAULT_PROFILE_NAME]: data } : null);
-      if (!incoming || typeof incoming !== "object") {
-        markProfileState("Invalid");
-        return;
-      }
-
-      let imported = 0;
-      Object.entries(incoming).forEach(([name, profile]) => {
-        if (profile && missions[profile.mission] && lenses[profile.lens] && horizonProfiles[profile.horizon]) {
-          portfolio[sanitizeName(name)] = {
-            mission: profile.mission,
-            lens: profile.lens,
-            horizon: Number(profile.horizon),
-            pressure: {
-              agent: clamp(Number(profile.pressure?.agent ?? 50), 0, 100),
-              supplier: clamp(Number(profile.pressure?.supplier ?? 50), 0, 100),
-              data: clamp(Number(profile.pressure?.data ?? 50), 0, 100)
-            },
-            controls: {
-              approvals: Boolean(profile.controls?.approvals),
-              recovery: Boolean(profile.controls?.recovery),
-              attestation: Boolean(profile.controls?.attestation),
-              privacy: Boolean(profile.controls?.privacy)
-            },
-            savedAt: profile.savedAt ?? new Date().toISOString()
-          };
-          imported += 1;
-        }
-      });
-
-      if (imported === 0) {
-        markProfileState("Invalid");
-        return;
-      }
-
-      if (data.current && missions[data.current.mission]) {
-        applyProfile(data.current);
-      } else if (data.activeProfile && portfolio[data.activeProfile]) {
-        applyProfile(portfolio[data.activeProfile]);
-        state.activeProfileName = sanitizeName(data.activeProfile);
-      } else {
-        const first = Object.keys(portfolio)[0];
-        applyProfile(portfolio[first]);
-        state.activeProfileName = first;
-      }
-
-      if (Array.isArray(data.snapshots)) {
-        // Same boundary check as the localStorage path: an imported file is no
-        // more trustworthy than a stored one.
-        snapshots = sanitizeSnapshotList(data.snapshots, catalogs()).map((snap) => ({
-          ...snap,
-          name: sanitizeName(snap.name, "Snapshot"),
-          capturedAt: snap.capturedAt || new Date().toISOString()
-        }));
-        persistSnapshots();
-        renderSnapshotList();
-      }
-
-      els.profileNameInput.value = state.activeProfileName;
-      updateControlsFromState();
-      renderDashboard();
-      persistPortfolio();
-      renderProfileList();
-      markProfileState(`Imported ${imported}`);
-    } catch {
-      markProfileState("Invalid");
+  let skipped;
+  const workspace = await commitWorkspace(local => {
+    if (window.localStorage.getItem(portfolioStorageKey) === null &&
+        window.localStorage.getItem(legacyProfileKey) === null && !local.snapshots.length) {
+      // The default sample on a first visit has never been saved by the user.
+      local.profiles = Object.create(null);
     }
-  };
-  reader.onerror = () => markProfileState("Invalid");
-  reader.readAsText(file);
+    const merged = mergePortfolio(local, incoming);
+    skipped = merged.skipped;
+    return merged.workspace;
+  });
+  if (!workspace) return;
+  showActiveProfile(workspace);
+  renderProfileList();
+  renderSnapshotList();
+  markProfileState(skipped ? `Imported · ${skipped} snapshots over limit` : "Imported");
 }
 
 /* ─── Snapshots ───────────────────────────────────────────────────── */
-
-function persistSnapshots() {
-  try {
-    window.localStorage.setItem(snapshotsStorageKey, JSON.stringify(snapshots));
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function loadSnapshotsFromStorage() {
-  try {
-    const stored = window.localStorage.getItem(snapshotsStorageKey);
-    if (!stored) {
-      snapshots = [];
-      return;
-    }
-    snapshots = sanitizeSnapshotList(JSON.parse(stored), catalogs());
-  } catch {
-    snapshots = [];
-  }
-}
 
 /** The catalogs a restored snapshot is allowed to reference. */
 function catalogs() {
   return { missions, lenses, horizons: horizonProfiles };
 }
 
-function captureSnapshot() {
+async function captureSnapshot() {
   const name = sanitizeName(els.snapshotNameInput.value, `Snapshot ${snapshots.length + 1}`);
   els.snapshotNameInput.value = name;
   const snap = {
@@ -1412,16 +1334,19 @@ function captureSnapshot() {
     pressure: { ...state.pressure },
     controls: { ...state.controls }
   };
-  snapshots.unshift(snap);
-  if (snapshots.length > 40) snapshots = snapshots.slice(0, 40);
-  persistSnapshots();
+  if (!await commitWorkspace(local => ({
+    ...local,
+    snapshots: [snap, ...local.snapshots].slice(0, MAX_SNAPSHOTS)
+  }))) return;
   renderSnapshotList();
   els.snapshotNameInput.value = "";
 }
 
-function deleteSnapshot(id) {
-  snapshots = snapshots.filter((snap) => snap.id !== id);
-  persistSnapshots();
+async function deleteSnapshot(id) {
+  if (!await commitWorkspace(local => ({
+    ...local,
+    snapshots: local.snapshots.filter(snap => snap.id !== id)
+  }))) return;
   renderSnapshotList();
   if (!els.compareModal.hidden) {
     fillCompareSelects();
@@ -1438,7 +1363,7 @@ function renderSnapshotList() {
 
   els.snapshotList.innerHTML = snapshots
     .map((snap) => {
-      const when = new Date(snap.capturedAt).toLocaleString();
+      const when = Number.isFinite(Date.parse(snap.capturedAt)) ? new Date(snap.capturedAt).toLocaleString() : "Date unknown";
       return `
         <li class="snapshot-item" data-snapshot-id="${escapeHtml(snap.id)}">
           <div class="profile-item-meta">
@@ -1469,8 +1394,12 @@ function fillCompareSelects() {
   els.compareSelectA.innerHTML = options;
   els.compareSelectB.innerHTML = options;
   if (snapshots.length >= 2) {
-    els.compareSelectA.value = snapshots.some((s) => s.id === prevA) ? prevA : snapshots[0].id;
-    els.compareSelectB.value = snapshots.some((s) => s.id === prevB) ? prevB : snapshots[1].id;
+    const recent = [...snapshots].sort((a, b) =>
+      (Date.parse(b.capturedAt) || 0) - (Date.parse(a.capturedAt) || 0)
+    );
+    els.compareSelectB.value = recent.some(s => s.id === prevB) ? prevB : recent[0].id;
+    const candidates = recent.filter(s => s.id !== els.compareSelectB.value);
+    els.compareSelectA.value = candidates.some(s => s.id === prevA) ? prevA : candidates[0]?.id ?? "";
   } else if (snapshots.length === 1) {
     els.compareSelectA.value = snapshots[0].id;
     els.compareSelectB.value = snapshots[0].id;
@@ -1492,8 +1421,10 @@ function renderCompareResults() {
   const a = snapshots.find((s) => s.id === els.compareSelectA.value);
   const b = snapshots.find((s) => s.id === els.compareSelectB.value);
 
-  if (!a || !b) {
-    els.compareResults.innerHTML = `<p class="muted-copy">Select two snapshots to see integrity, continuity, and pressure deltas.</p>`;
+  if (!a || !b || a.id === b.id) {
+    els.compareResults.textContent = snapshots.length < 2
+      ? "Capture two snapshots to compare them."
+      : "Choose a different snapshot for A or B.";
     return;
   }
 
@@ -1505,6 +1436,7 @@ function renderCompareResults() {
   const dSupplier = (b.pressure?.supplier ?? 0) - (a.pressure?.supplier ?? 0);
   const dData = (b.pressure?.data ?? 0) - (a.pressure?.data ?? 0);
 
+  const changedControls = Object.entries(safeguardLabels()).filter(([key]) => a.controls[key] !== b.controls[key]);
   els.compareResults.innerHTML = `
     <div class="compare-headers">
       <div>
@@ -1527,13 +1459,13 @@ function renderCompareResults() {
           <td>Integrity</td>
           <td>${num(a.integrity)}%</td>
           <td>${num(b.integrity)}%</td>
-          <td class="${deltaClass(dIntegrity)}">${formatDelta(dIntegrity, "%")}</td>
+          <td class="${deltaClass(dIntegrity)}">${formatDelta(dIntegrity, " pts")}</td>
         </tr>
         <tr>
           <td>Continuity</td>
           <td>${num(a.continuity)}%</td>
           <td>${num(b.continuity)}%</td>
-          <td class="${deltaClass(dContinuity)}">${formatDelta(dContinuity, "%")}</td>
+          <td class="${deltaClass(dContinuity)}">${formatDelta(dContinuity, " pts")}</td>
         </tr>
         <tr>
           <td>Decision load</td>
@@ -1545,7 +1477,7 @@ function renderCompareResults() {
           <td>Safeguards</td>
           <td>${num(a.coverage)}%</td>
           <td>${num(b.coverage)}%</td>
-          <td class="${deltaClass(dCoverage)}">${formatDelta(dCoverage, "%")}</td>
+          <td class="${deltaClass(dCoverage)}">${formatDelta(dCoverage, " pts")}</td>
         </tr>
         <tr>
           <td>Agent authority</td>
@@ -1567,16 +1499,20 @@ function renderCompareResults() {
         </tr>
         <tr>
           <td>Horizon</td>
-          <td>${a.horizon}d</td>
-          <td>${b.horizon}d</td>
-          <td class="delta-flat">${a.horizon === b.horizon ? "same" : `${a.horizon}→${b.horizon}`}</td>
+          <td>${a.horizon ? a.horizon + "d" : "—"}</td>
+          <td>${b.horizon ? b.horizon + "d" : "—"}</td>
+          <td class="delta-flat">${a.horizon === b.horizon ? "same" : `${a.horizon ?? "—"}→${b.horizon ?? "—"}`}</td>
         </tr>
         <tr>
           <td>Lens</td>
-          <td>${escapeHtml(a.lens)}</td>
-          <td>${escapeHtml(b.lens)}</td>
-          <td class="delta-flat">${a.lens === b.lens ? "same" : `${escapeHtml(a.lens)}→${escapeHtml(b.lens)}`}</td>
+          <td>${escapeHtml(a.lens ?? "—")}</td>
+          <td>${escapeHtml(b.lens ?? "—")}</td>
+          <td class="delta-flat">${a.lens === b.lens ? "same" : `${escapeHtml(a.lens ?? "—")}→${escapeHtml(b.lens ?? "—")}`}</td>
         </tr>
+        ${changedControls.map(([key, label]) => `<tr>
+          <td>${escapeHtml(label)}</td><td>${a.controls[key] ? "On" : "Off"}</td>
+          <td>${b.controls[key] ? "On" : "Off"}</td><td>${b.controls[key] ? "Enabled" : "Disabled"}</td>
+        </tr>`).join("")}
       </tbody>
     </table>
   `;
@@ -1618,9 +1554,7 @@ function closeOverlay(element) {
 }
 
 function openOverlayElement() {
-  return [els.compareModal, els.sweepModal, els.gapsModal, els.missionCompareModal, els.helpOverlay].find(
-    (element) => element && !element.hidden
-  );
+  return document.querySelector(".modal-backdrop:not([hidden])");
 }
 
 /**
@@ -1654,13 +1588,7 @@ function closeCompareModal() {
 
 /* ─── Packet export + print report ────────────────────────────────── */
 
-async function digestText(text) {
-  if (!window.crypto?.subtle) return "unavailable";
-  const buffer = await window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return [...new Uint8Array(buffer)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
-function buildPacketPayload() {
+function buildPacketPayload(generatedAt = new Date().toISOString()) {
   const active = mission();
   const score = integrityScore();
   const rows = buildPolicyRows(score);
@@ -1691,7 +1619,7 @@ function buildPacketPayload() {
     resilienceIndex: scoreResilienceIndex(...scoreArgs()),
     playbook: playbookBeats(...scoreArgs()),
     profileName: state.activeProfileName,
-    generatedAt: new Date().toISOString()
+    generatedAt
   };
 }
 
@@ -1699,66 +1627,87 @@ function techniqueLabelsSafe(ids) {
   return ids.map((id) => techniqueCatalog[id]?.label ?? id);
 }
 
-function downloadPacketJson(packet, suffix = "packet") {
+function downloadPacketJson(payload, digest, signingFields) {
+  const packet = { ...payload, integrityDigest: { algorithm: "SHA-256", digest }, ...signingFields };
   const blob = new Blob([JSON.stringify(packet, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `aegis-horizon-${mission().code.toLowerCase()}-${suffix}.json`;
+  link.download = `aegis-horizon-${payload.code.toLowerCase()}-${signingFields ? "signed" : "packet"}.json`;
   document.body.append(link);
   link.click();
   link.remove();
   URL.revokeObjectURL(url);
+  lastExportedPacket = { json: JSON.stringify(payload), generatedAt: payload.generatedAt, digest, signed: Boolean(signingFields) };
+  renderSignStatus();
 }
 
 async function exportPacket() {
   const payload = buildPacketPayload();
-  const digest = await digestText(JSON.stringify(payload));
-  state.lastPacketDigest = digest;
-  downloadPacketJson({ ...payload, integrityDigest: { algorithm: "SHA-256", digest } });
+  downloadPacketJson(payload, await digestPacketPayload(payload));
 }
 
 async function signAndExportPacket() {
   const payload = buildPacketPayload();
-  const digest = await digestText(JSON.stringify(payload));
-  state.lastPacketDigest = digest;
-  const packet = { ...payload, integrityDigest: { algorithm: "SHA-256", digest } };
+  const digest = await digestPacketPayload(payload);
 
   if (!webCryptoAvailable()) {
-    markProfileState("Digest only");
-    downloadPacketJson(packet, "packet");
+    downloadPacketJson(payload, digest);
     return;
   }
 
   try {
     const keys = await ensureDeviceKeys();
-    if (!keys?.privateKey) {
-      markProfileState("Digest only");
-      downloadPacketJson(packet, "packet");
-      return;
-    }
     const bytes = canonicalJsonBytes(payload);
     const signature = await signPacket(bytes, keys.privateKey);
     const publicKey = await exportPublicJwk(keys.publicKey);
-    state.packetSigned = true;
-    renderSignStatus();
-    markProfileState("Signed");
-    downloadPacketJson(
-      {
-        ...packet,
-        alg: PACKET_ALG,
-        publicKey,
-        signature
-      },
-      "signed"
-    );
+    downloadPacketJson(payload, digest, { alg: PACKET_ALG, publicKey, signature });
   } catch {
-    markProfileState("Digest only");
-    downloadPacketJson(packet, "packet");
+    downloadPacketJson(payload, digest);
   }
 }
 
-async function preparePrintReport() {
+function openVerifyPacket() {
+  closeOverlays();
+  els.verifyPacketInput.value = "";
+  els.verifyPacketResult.replaceChildren();
+  openOverlay(els.verifyPacketModal, els.verifyPacketInput);
+}
+
+async function checkPacketFile(file) {
+  const output = els.verifyPacketResult;
+  output.textContent = "Checking packet…";
+  let result;
+  if (file.size > 4 * 1024 * 1024) {
+    result = { status: "invalid", detail: "Choose a policy packet smaller than 4 MiB." };
+  } else {
+    try {
+      result = await verifyExportedPacket(JSON.parse(await file.text()));
+    } catch {
+      result = { status: "invalid", detail: "Unable to read this file as a JSON policy packet." };
+    }
+  }
+  if (els.verifyPacketInput.files[0] !== file) return;
+  const headings = {
+    signed: "Signature verified",
+    "digest-only": "Digest matches · unsigned",
+    unverified: "Verification unavailable",
+    invalid: "Verification failed"
+  };
+  const heading = document.createElement("strong");
+  heading.textContent = headings[result.status];
+  const detail = document.createElement("p");
+  detail.className = "muted-copy";
+  detail.textContent = result.detail;
+  output.replaceChildren(heading, detail);
+  if (result.fingerprint) {
+    const fingerprint = document.createElement("p");
+    fingerprint.textContent = `SHA-256 key fingerprint · ${result.fingerprint.match(/.{8}/g).join(" ")}`;
+    output.append(fingerprint);
+  }
+}
+
+async function preparePrintReport({ computeDigest }) {
   const active = mission();
   const score = integrityScore();
   const continuity = continuityScore();
@@ -1768,12 +1717,10 @@ async function preparePrintReport() {
   const loadDelay = Math.max(0, Math.round((decisionLoad() - 20) / 6));
   const ready = evidenceReady();
 
-  // Prefer last export digest; otherwise compute a fresh one for the report.
-  let digest = state.lastPacketDigest;
-  if (!digest || digest === "unavailable") {
-    digest = await digestText(JSON.stringify(buildPacketPayload()));
-    state.lastPacketDigest = digest;
-  }
+  // Reuse an exported digest only for the exact payload it covered.
+  const payload = buildPacketPayload(lastExportedPacket?.generatedAt);
+  const matchingExport = lastExportedPacket?.json === JSON.stringify(payload) ? lastExportedPacket : null;
+  if (!matchingExport) payload.generatedAt = new Date().toISOString();
 
   els.printMissionTitle.textContent = active.title;
   els.printMissionMeta.textContent = `${active.code} · ${active.sector} · ${lens().label} lens · ${horizon().label} horizon · Profile: ${state.activeProfileName}`;
@@ -1844,15 +1791,22 @@ async function preparePrintReport() {
       .join("");
   }
 
-  els.printGeneratedAt.textContent = `Generated ${new Date().toLocaleString()} · Aegis Horizon 2.4 · Local-first defensive twin`;
-  els.printDigest.textContent =
-    digest && digest !== "unavailable"
-      ? `SHA-256 packet digest: ${digest}`
-      : "SHA-256 packet digest: unavailable (WebCrypto not present)";
+  els.printGeneratedAt.textContent = `Generated ${new Date(payload.generatedAt).toLocaleString()} · Aegis Horizon · Local-first defensive twin`;
+  if (!webCryptoAvailable() && !matchingExport) {
+    els.printDigest.textContent = "SHA-256 unavailable in this browser.";
+    return;
+  }
+  if (!matchingExport && !computeDigest) {
+    // The native beforeprint event must populate the page synchronously.
+    els.printDigest.textContent = "Choose Policy packet → Print in the studio to include a SHA-256 digest.";
+    return;
+  }
+  const digest = matchingExport?.digest ?? await digestPacketPayload(payload);
+  els.printDigest.textContent = digest === "unavailable" ? "SHA-256 unavailable in this browser." : `SHA-256 packet digest: ${digest}`;
 }
 
 async function printReport() {
-  await preparePrintReport();
+  await preparePrintReport({ computeDigest: true });
   document.body.classList.add("is-printing");
   window.print();
   window.setTimeout(() => {
@@ -1909,10 +1863,6 @@ function exportPacketMarkdown() {
   link.click();
   link.remove();
   URL.revokeObjectURL(url);
-}
-
-function overlayOpen(el) {
-  return Boolean(el) && !el.hidden;
 }
 
 function renderAdvice(score) {
@@ -2035,11 +1985,8 @@ function closeHelpOverlay() {
 }
 
 function closeOverlays() {
-  closeCompareModal();
-  closeSweepModal();
-  closeGapsModal();
-  closeMissionCompareModal();
-  closeHelpOverlay();
+  const overlay = openOverlayElement();
+  if (overlay) closeOverlay(overlay);
 }
 
 function renderSweepTable() {
@@ -2076,44 +2023,70 @@ function openSweepModal() {
   openOverlay(els.sweepModal, els.closeSweepModal);
 }
 
+function plannedSafeguards() {
+  return Object.fromEntries([...els.gapsTable.querySelectorAll("[data-plan-control]")].map(
+    (input) => [input.dataset.planControl, input.checked]
+  ));
+}
+
+function renderPlanResults() {
+  const [live, ...model] = scoreArgs();
+  const controls = plannedSafeguards();
+  const planned = { ...live, controls };
+  const metrics = [
+    ["Integrity", scoreIntegrity],
+    ["Continuity", scoreContinuity],
+    ["Coverage", scoreCoverage]
+  ];
+  els.planResults.innerHTML = metrics.map(([label, score]) => {
+    const current = score(live, ...model);
+    const projected = score(planned, ...model);
+    const delta = projected - current;
+    return `<tr>
+      <th scope="row">${label}</th>
+      <td>${current}%</td>
+      <td>${projected}%</td>
+      <td class="${deltaClass(delta)}">${formatDelta(delta)} pts</td>
+    </tr>`;
+  }).join("");
+  els.applyPlan.disabled = Object.keys(controls).every((key) => controls[key] === live.controls[key]);
+}
+
+function safeguardLabels() {
+  return Object.fromEntries([...document.querySelectorAll("input[data-control]")].map(
+    input => [input.dataset.control, input.labels[0].textContent.trim()]
+  ));
+}
+
 function renderGapsTable() {
-  const result = controlDeltas(...scoreArgs());
+  const { flips } = controlDeltas(...scoreArgs());
   const best = bestFlip(...scoreArgs());
   const worst = worstFlip(...scoreArgs());
-  const bestLine = best
-    ? `Best flip ${best.key} (${best.wouldBe ? "on" : "off"}) ${formatDelta(best.dIntegrity)} integrity.`
-    : "No safeguard keys to flip.";
-  const worstLine = worst
-    ? ` Worst flip ${worst.key} (${worst.wouldBe ? "on" : "off"}) ${formatDelta(worst.dIntegrity)}.`
-    : "";
-  els.gapsTable.innerHTML = `
-    <p class="muted-copy">Current integrity ${result.currentIntegrity}% · continuity ${result.currentContinuity}%. ${bestLine}${worstLine}</p>
-    <table class="compare-table sweep-table">
-      <thead>
-        <tr>
-          <th>key</th>
-          <th>wouldBe</th>
-          <th>dIntegrity</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${result.flips
-          .map((row) => {
-            const isBest = best && row.key === best.key;
-            const isWorst = worst && row.key === worst.key && (!best || worst.key !== best.key);
-            const rowClass = isBest ? "is-best-flip" : isWorst ? "is-worst-flip" : "";
-            return `
-              <tr${rowClass ? ` class="${rowClass}"` : ""}>
-                <td>${escapeHtml(row.key)}</td>
-                <td>${row.wouldBe ? "true" : "false"}</td>
-                <td class="${deltaClass(row.dIntegrity)}">${formatDelta(row.dIntegrity)}</td>
-              </tr>
-            `;
-          })
-          .join("")}
-      </tbody>
-    </table>
-  `;
+  const labels = safeguardLabels();
+  els.planContext.textContent = `${mission().title} · ${lens().label} · ${horizon().label}`;
+  els.gapsTable.innerHTML = flips.map((flip) => {
+    const key = escapeHtml(flip.key);
+    let rank = "";
+    if (flip.key === best?.key) rank = ' · <span class="is-best-flip">highest</span>';
+    else if (flip.key === worst?.key) rank = ' · <span class="is-worst-flip">lowest</span>';
+    const liveOn = state.controls[flip.key];
+    return `<label class="plan-option">
+      <input type="checkbox" data-plan-control="${key}" aria-labelledby="plan-label-${key}"
+        aria-describedby="plan-effect-${key}" ${liveOn ? "checked" : ""}>
+      <span id="plan-label-${key}">${escapeHtml(labels[flip.key] ?? flip.key)}</span>
+      <small id="plan-effect-${key}">Live ${liveOn ? "on" : "off"} · Switch ${flip.wouldBe ? "on" : "off"}
+        <strong class="${deltaClass(flip.dIntegrity)}">${formatDelta(flip.dIntegrity)} pts</strong>${rank}</small>
+    </label>`;
+  }).join("");
+  renderPlanResults();
+}
+
+function applySafeguardPlan() {
+  state.controls = plannedSafeguards();
+  closeGapsModal();
+  updateControlsFromState();
+  markProfileChanged();
+  renderDashboard();
 }
 
 function openGapsModal() {
@@ -2214,9 +2187,27 @@ function syncHeatToggle() {
 function toggleHeat() {
   state.heat = !state.heat;
   syncHeatToggle();
+  if (!twinFrame) drawTwin();
 }
 
 function bindEvents() {
+  const controlsDrawer = document.getElementById("mission-controls");
+  const compactLayout = window.matchMedia("(max-width: 900px)");
+  controlsDrawer.open = !compactLayout.matches || window.location.hash === "#mission-controls";
+  compactLayout.addEventListener("change", (event) => {
+    controlsDrawer.open = !event.matches || controlsDrawer.contains(document.activeElement);
+  });
+  document.querySelector('.section-nav a[href="#mission-controls"]').addEventListener("click", () => {
+    controlsDrawer.open = true;
+  });
+
+  const packetTools = document.querySelector(".packet-tools");
+  document.addEventListener("pointerdown", (event) => {
+    if (!packetTools.contains(event.target) && !event.target.closest(".modal-backdrop")) {
+      packetTools.open = false;
+    }
+  });
+
   if (els.missionSearch) {
     els.missionSearch.addEventListener("input", () => {
       state.missionQuery = els.missionSearch.value;
@@ -2277,6 +2268,16 @@ function bindEvents() {
   els.resetRehearsalButton.addEventListener("click", resetRehearsal);
   els.exportButton.addEventListener("click", () => void exportPacket());
   els.signPacketButton?.addEventListener("click", () => void signAndExportPacket());
+  els.verifyPacketButton.addEventListener("click", openVerifyPacket);
+  els.closeVerifyPacket.addEventListener("click", () => closeOverlay(els.verifyPacketModal));
+  els.verifyPacketModal.addEventListener("click", (event) => {
+    if (event.target === els.verifyPacketModal) closeOverlay(els.verifyPacketModal);
+  });
+  els.verifyPacketInput.addEventListener("change", () => {
+    const file = els.verifyPacketInput.files[0];
+    if (file) void checkPacketFile(file);
+    else els.verifyPacketResult.replaceChildren();
+  });
   els.csvExportButton.addEventListener("click", exportPacketCsv);
   els.markdownExportButton.addEventListener("click", exportPacketMarkdown);
   els.printReportButton.addEventListener("click", () => void printReport());
@@ -2316,6 +2317,19 @@ function bindEvents() {
     els.importPortfolioInput.value = "";
   });
 
+  window.addEventListener("storage", event => {
+    if (event.storageArea !== window.localStorage || (event.key !== portfolioStorageKey && event.key !== null)) return;
+    const local = readLocalWorkspace();
+    portfolio = local.profiles;
+    snapshots = local.snapshots;
+    renderProfileList();
+    renderSnapshotList();
+    if (!els.compareModal.hidden) {
+      fillCompareSelects();
+      renderCompareResults();
+    }
+  });
+
   els.captureSnapshotButton.addEventListener("click", captureSnapshot);
   els.compareSnapshotsButton.addEventListener("click", openCompareModal);
   els.closeCompareModal.addEventListener("click", closeCompareModal);
@@ -2330,6 +2344,9 @@ function bindEvents() {
     if (event.target === els.sweepModal) closeSweepModal();
   });
   els.closeGapsModal.addEventListener("click", closeGapsModal);
+  els.discardPlan.addEventListener("click", closeGapsModal);
+  els.gapsTable.addEventListener("change", renderPlanResults);
+  els.applyPlan.addEventListener("click", applySafeguardPlan);
   els.gapsModal.addEventListener("click", (event) => {
     if (event.target === els.gapsModal) closeGapsModal();
   });
@@ -2351,23 +2368,26 @@ function bindEvents() {
 
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
-      if (
-        overlayOpen(els.compareModal) ||
-        overlayOpen(els.sweepModal) ||
-        overlayOpen(els.gapsModal) ||
-        overlayOpen(els.missionCompareModal) ||
-        overlayOpen(els.helpOverlay)
-      ) {
-        closeOverlays();
+      if (packetTools.open && !openOverlayElement()) {
+        packetTools.open = false;
+        packetTools.querySelector("summary").focus();
       }
+      closeOverlays();
       return;
     }
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     if (event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable='true']")) return;
+    const overlay = openOverlayElement();
+    if (overlay) {
+      if (event.key === "?" && overlay === els.helpOverlay) {
+        event.preventDefault();
+        closeHelpOverlay();
+      }
+      return;
+    }
     if (event.key === "?") {
       event.preventDefault();
-      if (overlayOpen(els.helpOverlay)) closeHelpOverlay();
-      else openHelpOverlay();
+      openHelpOverlay();
       return;
     }
     if (event.key === "r" || event.key === "R") {
@@ -2387,7 +2407,8 @@ function bindEvents() {
     }
     if (event.key === "/") {
       event.preventDefault();
-      els.missionSearch?.focus();
+      controlsDrawer.open = true;
+      els.missionSearch.focus();
       return;
     }
     if (event.key === "s" || event.key === "S") {
@@ -2405,7 +2426,7 @@ function bindEvents() {
   });
 
   window.addEventListener("beforeprint", () => {
-    void preparePrintReport();
+    if (!document.body.classList.contains("is-printing")) void preparePrintReport({ computeDigest: false });
     document.body.classList.add("is-printing");
   });
   window.addEventListener("afterprint", () => {
@@ -2417,7 +2438,10 @@ function bindEvents() {
   // navigation, which does not reload the page — pick it up here too.
   window.addEventListener("hashchange", loadScenarioFromUrl);
   document.addEventListener("keydown", trapOverlayFocus, true);
-  window.addEventListener("resize", drawContinuity);
+  window.addEventListener("resize", () => {
+    drawContinuity();
+    if (!twinFrame) drawTwin();
+  });
   document.addEventListener("visibilitychange", syncTwinMotion);
   reducedMotion?.addEventListener?.("change", syncTwinMotion);
 }
@@ -2425,7 +2449,6 @@ function bindEvents() {
 /* ─── Boot ────────────────────────────────────────────────────────── */
 
 loadPortfolioFromStorage();
-loadSnapshotsFromStorage();
 renderMissionButtons();
 els.profileNameInput.value = state.activeProfileName;
 updateControlsFromState();
