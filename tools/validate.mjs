@@ -8,6 +8,7 @@ const requiredFiles = [
   "src/app.js",
   "src/share.js",
   "src/sanitize.js",
+  "src/portfolio.js",
   "src/focus.js",
   "src/data.js",
   "src/score.js",
@@ -270,7 +271,7 @@ async function main() {
 
   // Package version
   const pkg = JSON.parse(byPath["package.json"]);
-  await assert(pkg.version === "2.4.0", `package.json version should be 2.4.0 (got ${pkg.version})`);
+  await assert(byPath["CHANGELOG.md"].includes(`[${pkg.version}]`), "CHANGELOG must include the package version");
   await assert(!pkg.dependencies || Object.keys(pkg.dependencies).length === 0, "no runtime npm dependencies allowed");
   await assert(byPath["CHANGELOG.md"].includes("[2.4.0]"), "CHANGELOG must include 2.4.0");
   await assert(byPath["CHANGELOG.md"].includes("[2.3.0]"), "CHANGELOG must include 2.3.0");
@@ -293,7 +294,7 @@ async function main() {
   await assert(byPath["README.md"].includes("https://sebby1770.github.io/aegis-horizon/"), "README must document Pages URL");
 
   // No remote network calls in app modules (blob/data/local only)
-  const appSources = ["src/app.js", "src/data.js", "src/score.js", "src/techniques.js", "src/sign.js"].map((p) => byPath[p]).join("\n");
+  const appSources = requiredFiles.filter((p) => p.startsWith("src/") && p.endsWith(".js")).map((p) => byPath[p]).join("\n");
   await assert(!/fetch\s*\(/.test(appSources), "app code must not use fetch");
   await assert(!/XMLHttpRequest/.test(appSources), "app code must not use XMLHttpRequest");
   await assert(!/WebSocket/.test(appSources), "app code must not use WebSocket");

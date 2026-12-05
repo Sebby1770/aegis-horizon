@@ -11,7 +11,7 @@ const IDB_STORE = "device";
 const IDB_RECORD = "packet-signing-v1";
 const LS_KEY = "aegis-horizon-device-jwk-v1";
 
-let cachedKeys = null;
+let deviceKeysPromise = null;
 
 export function webCryptoAvailable() {
   return Boolean(globalThis.crypto?.subtle);
@@ -37,6 +37,17 @@ export function canonicalJson(value) {
 
 export function canonicalJsonBytes(value) {
   return new TextEncoder().encode(canonicalJson(value));
+}
+
+async function sha256Hex(bytes) {
+  const buffer = await globalThis.crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(buffer), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/** Existing packet digests use the exporter's JSON key order. Signatures use sorted keys. */
+export async function digestPacketPayload(payload) {
+  if (!webCryptoAvailable()) return "unavailable";
+  return sha256Hex(new TextEncoder().encode(JSON.stringify(payload)));
 }
 
 function bytesToBase64(bytes) {
@@ -101,22 +112,58 @@ export async function verifyPacket(bytes, signature, publicKey) {
   try {
     const key = await importPublicKey(publicKey);
     const sigBytes = typeof signature === "string" ? base64ToBytes(signature) : signature;
-    return globalThis.crypto.subtle.verify(ECDSA_HASH, key, sigBytes, bytes);
+    return await globalThis.crypto.subtle.verify(ECDSA_HASH, key, sigBytes, bytes);
   } catch {
     return false;
   }
 }
 
-function idbAvailable() {
-  return typeof indexedDB !== "undefined";
+/** Check the downloaded envelope without loading a twin profile or accessing any device key. */
+export async function verifyExportedPacket(packet) {
+  if (packet?.project !== "Aegis Horizon" || packet.mode !== "resilience-twin-studio" ||
+      typeof packet.mission !== "string" || !packet.mission.trim()) {
+    return { status: "invalid", detail: "Choose a policy packet exported from Aegis Horizon." };
+  }
+  const { integrityDigest, signature, publicKey, alg, ...payload } = packet;
+  const isSigned = ["signature", "publicKey", "alg"].some((key) => Object.hasOwn(packet, key));
+  if (isSigned && (alg !== PACKET_ALG || typeof signature !== "string" || !signature ||
+      publicKey?.kty !== "EC" || publicKey.crv !== "P-256" || typeof publicKey.x !== "string" ||
+      typeof publicKey.y !== "string" || Object.hasOwn(publicKey, "d"))) {
+    return { status: "invalid", detail: "The ECDSA P-256 signature or public key is missing or unsupported." };
+  }
+  if (integrityDigest?.algorithm !== "SHA-256") {
+    return { status: "invalid", detail: "The packet needs a SHA-256 digest." };
+  }
+  if (integrityDigest.digest === "unavailable" && !isSigned) {
+    return { status: "unverified", detail: "This export contains neither a digest nor a signature." };
+  }
+  if (typeof integrityDigest.digest !== "string" || !/^[\da-f]{64}$/i.test(integrityDigest.digest)) {
+    return { status: "invalid", detail: "The SHA-256 digest is malformed." };
+  }
+  if (!webCryptoAvailable()) {
+    return { status: "unverified", detail: "Open Aegis Horizon on localhost or HTTPS in a browser with WebCrypto." };
+  }
+  if (await digestPacketPayload(payload) !== integrityDigest.digest.toLowerCase()) {
+    return { status: "invalid", detail: "The SHA-256 digest does not match the packet contents." };
+  }
+  if (!isSigned) {
+    return { status: "digest-only", detail: "The contents match the enclosed SHA-256 digest. Anyone can recompute this digest." };
+  }
+  if (!(await verifyPacket(canonicalJsonBytes(payload), signature, publicKey))) {
+    return { status: "invalid", detail: "The ECDSA signature does not match the packet contents and public key." };
+  }
+  const { kty, crv, x, y } = publicKey;
+  const fingerprint = await sha256Hex(canonicalJsonBytes({ kty, crv, x, y }));
+  return {
+    status: "signed",
+    detail: "The digest and signature match. Confirm the embedded public key’s fingerprint with the sender through a trusted channel to establish who signed it.",
+    fingerprint
+  };
 }
 
-function idbRequest(mode, work) {
+/** A read-write transaction elects one key if several tabs sign for the first time. */
+function storedIdbKeys(candidate, replaceExtractable = false) {
   return new Promise((resolve, reject) => {
-    if (!idbAvailable()) {
-      reject(new Error("no indexedDB"));
-      return;
-    }
     const open = indexedDB.open(IDB_NAME, 1);
     open.onupgradeneeded = () => {
       const db = open.result;
@@ -127,28 +174,21 @@ function idbRequest(mode, work) {
     open.onerror = () => reject(open.error);
     open.onsuccess = () => {
       const db = open.result;
-      const tx = db.transaction(IDB_STORE, mode);
+      const tx = db.transaction(IDB_STORE, candidate ? "readwrite" : "readonly");
       const store = tx.objectStore(IDB_STORE);
-      work(store, resolve, reject);
-      tx.oncomplete = () => db.close();
-      tx.onerror = () => reject(tx.error);
+      const read = store.get(IDB_RECORD);
+      let selected;
+      read.onsuccess = () => {
+        const existing = read.result;
+        selected = existing?.privateKey && existing?.publicKey ? existing : null;
+        if (candidate && (!selected || (replaceExtractable && selected.privateKey.extractable))) {
+          selected = candidate;
+          store.put(candidate, IDB_RECORD);
+        }
+      };
+      tx.oncomplete = () => { db.close(); resolve(selected); };
+      tx.onabort = () => { db.close(); reject(tx.error); };
     };
-  });
-}
-
-function loadIdbKeys() {
-  return idbRequest("readonly", (store, resolve, reject) => {
-    const req = store.get(IDB_RECORD);
-    req.onsuccess = () => resolve(req.result ?? null);
-    req.onerror = () => reject(req.error);
-  });
-}
-
-function saveIdbKeys(keys) {
-  return idbRequest("readwrite", (store, resolve, reject) => {
-    const req = store.put(keys, IDB_RECORD);
-    req.onsuccess = () => resolve(true);
-    req.onerror = () => reject(req.error);
   });
 }
 
@@ -183,41 +223,51 @@ async function saveLocalJwkKeys(keys) {
   return true;
 }
 
-/**
- * Load or create a local ECDSA P-256 device keypair.
- * Prefers non-extractable IndexedDB CryptoKeys; falls back to a JWK marked as a
- * device key (not a secret of the twin); last resort is an in-memory pair.
- */
-export async function ensureDeviceKeys() {
-  if (!webCryptoAvailable()) return null;
-  if (cachedKeys?.privateKey && cachedKeys?.publicKey) return cachedKeys;
-
+async function loadOrCreateDeviceKeys() {
+  let stored;
   try {
-    const stored = await loadIdbKeys();
-    if (stored?.privateKey && stored?.publicKey) {
-      cachedKeys = stored;
-      return cachedKeys;
-    }
+    stored = await storedIdbKeys();
   } catch {
     // IndexedDB unavailable or blocked.
   }
-
-  const fromLs = await loadLocalJwkKeys();
-  if (fromLs) {
-    cachedKeys = fromLs;
-    return cachedKeys;
-  }
-
-  const pair = await generateDeviceKeyPair(true);
-  try {
-    await saveIdbKeys(pair);
-  } catch {
+  if (stored) {
+    if (!stored.privateKey.extractable) return stored;
+    // Older versions persisted extractable keys. Retain their signing identity.
+    const jwk = await globalThis.crypto.subtle.exportKey("jwk", stored.privateKey);
+    const privateKey = await globalThis.crypto.subtle.importKey("jwk", jwk, ECDSA, false, ["sign"]);
+    const restricted = { publicKey: stored.publicKey, privateKey };
     try {
-      await saveLocalJwkKeys(pair);
+      return await storedIdbKeys(restricted, true);
     } catch {
-      // Memory-only device key for this session.
+      return restricted;
     }
   }
-  cachedKeys = pair;
-  return cachedKeys;
+  const fromLs = await loadLocalJwkKeys();
+  if (fromLs) return fromLs;
+  const pair = await generateDeviceKeyPair(false);
+  try {
+    return await storedIdbKeys(pair);
+  } catch {
+    // Browsers without CryptoKey storage can persist the existing JWK format.
+  }
+  try {
+    if (typeof localStorage !== "undefined") {
+      const exportable = await generateDeviceKeyPair(true);
+      await saveLocalJwkKeys(exportable);
+      return exportable;
+    }
+  } catch {
+    // Storage denied. Keep the non-extractable keypair for this session.
+  }
+  return pair;
+}
+
+/** Share a single signing identity between overlapping exports in this tab. */
+export async function ensureDeviceKeys() {
+  if (!webCryptoAvailable()) return null;
+  deviceKeysPromise ??= loadOrCreateDeviceKeys().catch((error) => {
+    deviceKeysPromise = null;
+    throw error;
+  });
+  return deviceKeysPromise;
 }

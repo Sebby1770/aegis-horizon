@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.5.0] — 2026-12-06
+
+- Stage multiple safeguards, compare their combined effect on integrity, continuity, and coverage, then apply or discard the plan. Snapshot comparisons show which controls changed.
+- Verify downloaded signed and digest-only JSON packets locally, including packets exported by earlier releases.
+- Navigate directly to the twin, mission controls, posture analysis, or briefing. Packet actions share a menu, and rehearsal controls sit beside the timeline.
+- Merge portfolio backups while retaining local snapshots and resolving profile name collisions. Restoring a backup preserves both the active profile and its unsaved settings. Earlier local storage formats migrate to a single workspace record.
+- Cover the browser workflows in CI alongside the install-free Node suite.
+
 ## [2.4.0] — 2026-09-28
 
 ### Added
