@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#050a14">
     <meta
       name="description"
-      content="Aegis Horizon is a local-first cyber resilience twin studio — a NORAD-style command center for tabletop rehearsal, NIST CSF 2.0 posture, and defensive policy packets."
+      content="Rehearse cyber resilience scenarios, review evidence, compare safeguard plans and export signed policy packets in a local-first workspace."
     >
     <title>Aegis Horizon — Cyber Resilience Twin Studio</title>
     <link rel="icon" href="assets/aegis-mark.svg" type="image/svg+xml">
@@ -25,6 +25,7 @@
           </span>
         </a>
         <nav class="section-nav" aria-label="Studio sections">
+          <a class="release-link" href="./review.html">Release review</a>
           <a href="#twin">Twin</a>
           <a href="#mission-controls">Controls</a>
           <a href="#posture">Posture</a>
@@ -44,19 +45,19 @@
           <div class="status-strip" aria-label="Twin posture summary">
             <div>
               <span>Integrity</span>
-              <strong id="integrityStatus">74%</strong>
+              <strong id="integrityStatus">71%</strong>
             </div>
             <div>
               <span>Decisions</span>
-              <strong id="decisionStatus">21</strong>
+              <strong id="decisionStatus">29</strong>
             </div>
             <div>
               <span>Continuity</span>
-              <strong id="continuityStatus">82%</strong>
+              <strong id="continuityStatus">91%</strong>
             </div>
             <div>
               <span>Evidence</span>
-              <strong id="evidenceStatus">4/4</strong>
+              <strong id="evidenceStatus">0/4</strong>
             </div>
           </div>
         </header>
@@ -267,18 +268,22 @@
                 <details class="map-details">
                   <summary>Map details</summary>
                   <p id="mapTelemetry">6 assets, 6 trust paths</p>
+                  <h3>Modeled asset scores</h3>
+                  <ul id="assetList" aria-label="All modeled assets"></ul>
+                  <h3>Trust paths</h3>
+                  <ul id="pathList" aria-label="All trust paths"></ul>
                 </details>
               </div>
             </section>
 
             <aside class="decision-panel" aria-label="Decision packet">
-              <div class="integrity-ring" id="integrityRing" style="--integrity: 74">
+              <div class="integrity-ring" id="integrityRing" style="--integrity: 71">
                 <span>Integrity</span>
-                <strong id="integrityScore">74</strong>
+                <strong id="integrityScore">71</strong>
               </div>
               <div class="decision-copy">
                 <h2 id="decisionHeadline">Continuity-first posture</h2>
-                <p id="decisionSummary">The twin is ready for a board-level decision packet.</p>
+                <p id="decisionSummary">Loading the current exercise…</p>
                 <ul class="advice-list" id="adviceList"></ul>
                 <p class="board-blurb" id="boardBlurb"></p>
                 <small id="horizonCaption">Quarterly resilience posture</small>
@@ -286,7 +291,7 @@
               <div class="metric-stack">
                 <div>
                   <span>Load</span>
-                  <strong id="decisionLoad">21</strong>
+                  <strong id="decisionLoad">29 moves</strong>
                 </div>
                 <div>
                   <span>Safeguards</span>
@@ -298,7 +303,7 @@
                 </div>
                 <div>
                   <span>Resilience index</span>
-                  <strong id="resilienceMetric">74</strong>
+                  <strong id="resilienceMetric">66</strong>
                 </div>
               </div>
             </aside>
@@ -307,10 +312,13 @@
           <section id="posture" aria-labelledby="posture-title">
             <h2 class="workspace-heading" id="posture-title">Posture analysis</h2>
             <div class="analysis-grid">
-              <div class="csf-panel" id="csfPanel" aria-label="NIST CSF 2.0"></div>
+              <div class="csf-panel" id="csfPanel" aria-label="NIST CSF 2.0 exercise scores"></div>
               <section class="horizon-card" aria-label="Horizon forecast">
                 <h3>Horizon forecast</h3>
+                <p class="horizon-drop">Integrity</p>
                 <div class="horizon-strip" id="horizonStrip" aria-label="Horizon integrity"></div>
+                <p class="horizon-drop">Continuity</p>
+                <canvas id="continuityCanvas" width="620" height="260" role="img" aria-label="Continuity forecast"></canvas>
                 <p class="horizon-drop" id="horizonDrop"></p>
                 <p class="horizon-drop" id="continuityDrop"></p>
                 <p class="horizon-drop">Dominant pressure <strong id="dominantPressure"></strong></p>
@@ -333,7 +341,7 @@
             <section class="briefing-panel timeline-panel" aria-label="Tabletop timeline">
               <div class="panel-heading">
                 <span>Tabletop Timeline</span>
-                <strong id="timelineClock">42m</strong>
+                <strong id="timelineClock">—</strong>
               </div>
               <div class="toolbar-group" role="group" aria-label="Tabletop rehearsal">
                 <button class="icon-button" id="rehearseButton" type="button" aria-label="Rehearse" title="Rehearse from first beat">
@@ -360,7 +368,7 @@
             <section class="briefing-panel signal-panel" aria-label="Futures signals">
               <div class="panel-heading">
                 <span>Futures Signals</span>
-                <strong id="signalScore">88%</strong>
+                <strong id="signalScore">—</strong>
               </div>
               <div class="signal-list" id="signalList"></div>
             </section>
@@ -368,14 +376,46 @@
             <section class="briefing-panel evidence-panel" aria-label="Evidence ledger">
               <div class="panel-heading">
                 <span>Evidence Ledger</span>
-                <strong id="evidenceCount">4 items</strong>
+                <strong id="evidenceCount">0 of 4 current</strong>
               </div>
-              <canvas id="continuityCanvas" width="620" height="260" role="img" aria-label="Continuity forecast"></canvas>
+              <p class="muted-copy">Review each claim against a dated source. Save the profile to keep the review history.</p>
               <div class="evidence-list" id="evidenceList"></div>
             </section>
           </div>
         </section>
       </main>
+
+      <div class="modal-backdrop" id="proofModal" hidden>
+        <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="proofTitle">
+          <div class="modal-header">
+            <h2 id="proofTitle">Review evidence</h2>
+            <button class="icon-button" id="closeProof" type="button" aria-label="Close evidence review">×</button>
+          </div>
+          <form id="proofForm">
+            <p class="muted-copy" id="proofScope"></p>
+            <div class="policy-fields">
+              <label>Evidence owner<input name="owner" required maxlength="80"></label>
+              <label>Source reference<input name="source" required maxlength="200" placeholder="Test report ID"></label>
+              <label>Observed on (UTC)<input type="date" name="observedOn" required></label>
+              <label>Valid through (UTC)<input type="date" name="expiresOn" required></label>
+              <label>Reviewed by<input name="reviewer" required maxlength="80"></label>
+              <label>Disposition
+                <select name="disposition" required>
+                  <option value="">Choose a result</option>
+                  <option>Accepted</option><option>Conflict</option><option>Rejected</option>
+                </select>
+              </label>
+              <label class="full-field">Reason<input name="reason" required maxlength="280"></label>
+            </div>
+            <p id="proofError" role="alert"></p>
+            <div class="plan-actions">
+              <button class="icon-button is-wide" type="submit">Record review</button>
+            </div>
+          </form>
+          <h3>Review history</h3>
+          <ol id="proofHistory" class="records-list"></ol>
+        </div>
+      </div>
 
       <!-- Screen-only compare modal -->
       <div class="modal-backdrop" id="compareModal" hidden>
@@ -454,6 +494,31 @@
               </thead>
               <tbody id="planResults"></tbody>
             </table>
+            <details>
+              <summary>Current and target CSF exercise scores</summary>
+              <p class="muted-copy">The target uses your staged safeguards. Current evidence stays fixed until a reviewer records a new observation.</p>
+              <table class="compare-table">
+                <thead><tr><th scope="col">Function</th><th scope="col">Current</th><th scope="col">Target</th><th scope="col">Change</th></tr></thead>
+                <tbody id="planCsf"></tbody>
+              </table>
+            </details>
+            <form id="planLimits">
+              <div class="policy-fields">
+                <label>Available engineer-days<input type="number" min="0" max="3650" name="capacity"></label>
+                <label>Deadline in days<input type="number" min="0" max="3650" name="deadline"></label>
+              </div>
+              <details>
+                <summary>Edit estimates and requirements</summary>
+                <p class="muted-copy">Estimates cover new safeguards, scheduled in sequence. Requirements apply to every enabled safeguard. Closing the planner resets these inputs.</p>
+                <div id="costEditor"></div>
+              </details>
+            </form>
+            <p id="planFeasibility" role="status"></p>
+            <details class="plan-alternatives">
+              <summary id="planSummary">Compare alternatives</summary>
+              <p class="muted-copy">An efficient plan has no feasible alternative that improves a score, effort or time without worsening another measure. Ties stay visible.</p>
+              <ol class="records-list" id="planChoices"></ol>
+            </details>
             <div class="plan-actions">
               <button class="icon-button is-wide" id="discardPlan" type="button">Discard</button>
               <button class="icon-button is-wide" id="applyPlan" type="button" disabled>Apply to twin</button>
@@ -566,6 +631,7 @@
         <section class="print-section">
           <h2>Posture summary</h2>
           <p id="printDecisionSummary">—</p>
+          <p id="printProjection"></p>
           <p id="printPressureSummary" class="muted-copy">—</p>
         </section>
 
@@ -585,12 +651,12 @@
         </section>
 
         <section class="print-section">
-          <h2>Evidence checklist</h2>
+          <h2>Evidence review</h2>
           <ul id="printEvidenceList"></ul>
         </section>
 
         <section class="print-section">
-          <h2>NIST CSF 2.0</h2>
+          <h2>NIST CSF 2.0 exercise scores</h2>
           <ul id="printCsfList"></ul>
           <p id="printResilienceIndex">—</p>
         </section>

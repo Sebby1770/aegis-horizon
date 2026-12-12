@@ -5,6 +5,25 @@ import { decodeScenario, encodeScenario } from "../src/share.js";
 
 const requiredFiles = [
   "index.html",
+  "review.html",
+  "src/review.js",
+  "src/review.css",
+  "src/review-journal.js",
+  "src/review-records.js",
+  "src/review-view.js",
+  "src/release-model.js",
+  "src/historical.js",
+  "src/pilot-planning.js",
+  "src/studio-evidence.js",
+  "src/safeguard-plans.js",
+  "src/studio-planner.js",
+  "managed/client.js",
+  "managed/client.css",
+  "examples/service.json",
+  "examples/policy.json",
+  "examples/reliability.json",
+  "examples/rehearsal.json",
+  "examples/signed-review.json",
   "src/app.js",
   "src/share.js",
   "src/sanitize.js",
@@ -108,6 +127,10 @@ async function main() {
   await assert(byPath["index.html"].includes("src/styles.css"), "index.html must load the stylesheet");
   await assert(!/https?:\/\//.test(byPath["index.html"]), "index.html should not depend on remote assets");
 
+  await assert(byPath["index.html"].includes("review.html"), "studio must link to release reviews");
+  for (const path of ["src/review.js", "src/review.css", "managed/client.css"]) {
+    await assert(byPath["review.html"].includes(path), "missing release asset " + path);
+  }
   // Named profiles + portfolio import/export controls
   await assert(byPath["index.html"].includes('id="profileNameInput"'), "profile name input required");
   await assert(byPath["index.html"].includes('id="saveAsProfileButton"'), "Save As profile button required");
@@ -269,6 +292,11 @@ async function main() {
   await assert(byPath["src/styles.css"].includes("is-best-flip"), "best-flip row styles required");
   await assert(byPath["src/styles.css"].includes("is-worst-flip"), "worst-flip row styles required");
 
+  // The demo, service packs and all local modules must ship together.
+  for (const page of ["review.html", "index.html"]) {
+    const ids = [...byPath[page].matchAll(/\bid="([^"]+)"/g)].map(match => match[1]);
+    await assert(new Set(ids).size === ids.length, page + " contains duplicate IDs");
+  }
   // Package version
   const pkg = JSON.parse(byPath["package.json"]);
   await assert(byPath["CHANGELOG.md"].includes(`[${pkg.version}]`), "CHANGELOG must include the package version");

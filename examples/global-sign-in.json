@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "synthetic": true,
+  "service": "Global Sign-in",
+  "build": "auth-241",
+  "environment": "production",
+  "owner": "Identity SRE",
+  "mode": "shared",
+  "rpm": 100000,
+  "rolloutPct": 5,
+  "sharedPct": 35,
+  "overlapPct": 0,
+  "failurePct": 20,
+  "recoveryMin": 15,
+  "capacityDays": 4,
+  "window": {
+    "start": "2026-11-06T00:00:00.000Z",
+    "end": "2026-12-06T00:00:00.000Z",
+    "requests": 4320000000,
+    "spent": 1980000,
+    "sloPct": 99.95
+  },
+  "policy": {
+    "version": "1",
+    "owner": "Release director",
+    "allocationPct": 25
+  },
+  "sources": {
+    "traffic": "Synthetic 30-day sign-in aggregate",
+    "scope": "Session dependency exercise",
+    "failure": "20% conditional fault assumption",
+    "recovery": "End-to-end recovery rehearsal",
+    "budget": "Exercise reliability policy"
+  },
+  "dependencies": [
+    {
+      "from": "Sign-in",
+      "to": "Session service",
+      "required": true,
+      "shared": false,
+      "fallbackPct": 0,
+      "source": "Service catalog"
+    },
+    {
+      "from": "Returning sessions",
+      "to": "Session service",
+      "required": true,
+      "shared": true,
+      "fallbackPct": 0,
+      "source": "Cohort rehearsal"
+    },
+    {
+      "from": "Sign-in",
+      "to": "Profile cache",
+      "required": false,
+      "shared": false,
+      "fallbackPct": 100,
+      "source": "Service catalog"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "fixture-scope",
+      "claim": "scope",
+      "unit": "percent",
+      "synthetic": true,
+      "service": "Global Sign-in",
+      "environment": "production",
+      "build": "auth-241",
+      "mode": "shared",
+      "value": 40,
+      "observedAt": "2026-12-05T23:00:00.000Z",
+      "expiresAt": "2026-12-06T23:00:00.000Z",
+      "reviewedAt": "2026-12-05T23:01:00.000Z",
+      "reviewer": "Exercise facilitator",
+      "source": "examples/rehearsal-fixture.json",
+      "digest": "3a86b0551db5ba940f1ebead2052744d5f07d94ead271918c0419b49d8ac7382"
+    },
+    {
+      "id": "fixture-recovery",
+      "claim": "recovery",
+      "unit": "minutes",
+      "synthetic": true,
+      "service": "Global Sign-in",
+      "environment": "production",
+      "build": "auth-241",
+      "mode": "shared",
+      "value": 15,
+      "observedAt": "2026-12-05T23:00:00.000Z",
+      "expiresAt": "2026-12-06T23:00:00.000Z",
+      "reviewedAt": "2026-12-05T23:01:00.000Z",
+      "reviewer": "Exercise facilitator",
+      "source": "examples/rehearsal-fixture.json",
+      "digest": "3a86b0551db5ba940f1ebead2052744d5f07d94ead271918c0419b49d8ac7382"
+    }
+  ]
+}

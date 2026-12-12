@@ -12,6 +12,8 @@ const IDB_RECORD = "packet-signing-v1";
 const LS_KEY = "aegis-horizon-device-jwk-v1";
 
 let deviceKeysPromise = null;
+let storageWarning = "";
+export const signingStorageWarning = () => storageWarning;
 
 export function webCryptoAvailable() {
   return Boolean(globalThis.crypto?.subtle);
@@ -39,7 +41,7 @@ export function canonicalJsonBytes(value) {
   return new TextEncoder().encode(canonicalJson(value));
 }
 
-async function sha256Hex(bytes) {
+export async function sha256Hex(bytes) {
   const buffer = await globalThis.crypto.subtle.digest("SHA-256", bytes);
   return Array.from(new Uint8Array(buffer), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
@@ -165,16 +167,25 @@ export async function verifyExportedPacket(packet) {
 function storedIdbKeys(candidate, replaceExtractable = false) {
   return new Promise((resolve, reject) => {
     const open = indexedDB.open(IDB_NAME, 1);
+    let tx;
+    let expired = false;
+    const deadline = setTimeout(() => {
+      expired = true;
+      reject(new Error("The browser key store timed out."));
+      try { tx?.abort(); } catch { /* The transaction may already be complete. */ }
+    }, 2500);
+    const fail = error => { clearTimeout(deadline); reject(error); };
     open.onupgradeneeded = () => {
       const db = open.result;
       if (!db.objectStoreNames.contains(IDB_STORE)) {
         db.createObjectStore(IDB_STORE);
       }
     };
-    open.onerror = () => reject(open.error);
+    open.onerror = () => fail(open.error);
     open.onsuccess = () => {
       const db = open.result;
-      const tx = db.transaction(IDB_STORE, candidate ? "readwrite" : "readonly");
+      if (expired) return db.close();
+      tx = db.transaction(IDB_STORE, candidate ? "readwrite" : "readonly");
       const store = tx.objectStore(IDB_STORE);
       const read = store.get(IDB_RECORD);
       let selected;
@@ -186,80 +197,64 @@ function storedIdbKeys(candidate, replaceExtractable = false) {
           store.put(candidate, IDB_RECORD);
         }
       };
-      tx.oncomplete = () => { db.close(); resolve(selected); };
-      tx.onabort = () => { db.close(); reject(tx.error); };
+      tx.oncomplete = () => { clearTimeout(deadline); db.close(); resolve(selected); };
+      tx.onabort = () => { db.close(); fail(tx.error); };
     };
   });
 }
 
-async function loadLocalJwkKeys() {
+async function importLegacyKeys(raw) {
   try {
-    if (typeof localStorage === "undefined") return null;
-    const raw = localStorage.getItem(LS_KEY);
-    if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!parsed?.publicKey || !parsed?.privateKey) return null;
-    const publicKey = await globalThis.crypto.subtle.importKey("jwk", parsed.publicKey, ECDSA, true, ["verify"]);
-    const privateKey = await globalThis.crypto.subtle.importKey("jwk", parsed.privateKey, ECDSA, false, ["sign"]);
+    const publicKey = await crypto.subtle.importKey("jwk", parsed.publicKey, ECDSA, true, ["verify"]);
+    const privateKey = await crypto.subtle.importKey("jwk", parsed.privateKey, ECDSA, false, ["sign"]);
     return { publicKey, privateKey };
   } catch {
     return null;
   }
 }
 
-async function saveLocalJwkKeys(keys) {
-  if (typeof localStorage === "undefined") return false;
-  const publicKey = await globalThis.crypto.subtle.exportKey("jwk", keys.publicKey);
-  const privateKey = await globalThis.crypto.subtle.exportKey("jwk", keys.privateKey);
-  localStorage.setItem(
-    LS_KEY,
-    JSON.stringify({
-      note: DEVICE_KEY_NOTE,
-      alg: PACKET_ALG,
-      publicKey,
-      privateKey
-    })
-  );
-  return true;
+async function restrictKeys(stored) {
+  const jwk = await crypto.subtle.exportKey("jwk", stored.privateKey);
+  const privateKey = await crypto.subtle.importKey("jwk", jwk, ECDSA, false, ["sign"]);
+  return { publicKey: stored.publicKey, privateKey };
+}
+
+// WebKit 26.5 can block the entire browsing context during the synchronous
+// serialization of a CryptoKey, including in a worker. Reuse existing keys, but
+// skip new writes there. A timeout handles asynchronous storage failures.
+function canPersistKey() {
+  const agent = globalThis.navigator?.userAgent ?? "";
+  return !(/AppleWebKit/.test(agent) && /Version\/26\.5(?:[. ]|$)/.test(agent) && /Safari\//.test(agent));
 }
 
 async function loadOrCreateDeviceKeys() {
-  let stored;
+  let stored, raw;
+  let available = true;
+  try { raw = globalThis.localStorage?.getItem(LS_KEY); } catch { /* Storage may be disabled. */ }
   try {
     stored = await storedIdbKeys();
   } catch {
-    // IndexedDB unavailable or blocked.
+    available = false;
   }
-  if (stored) {
-    if (!stored.privateKey.extractable) return stored;
-    // Older versions persisted extractable keys. Retain their signing identity.
-    const jwk = await globalThis.crypto.subtle.exportKey("jwk", stored.privateKey);
-    const privateKey = await globalThis.crypto.subtle.importKey("jwk", jwk, ECDSA, false, ["sign"]);
-    const restricted = { publicKey: stored.publicKey, privateKey };
+  if (stored && !stored.privateKey.extractable) return stored;
+  const legacy = stored ? null : await importLegacyKeys(raw);
+  const candidate = stored ? await restrictKeys(stored) : legacy ?? await generateDeviceKeyPair(false);
+  if (available && canPersistKey()) {
     try {
-      return await storedIdbKeys(restricted, true);
-    } catch {
-      return restricted;
-    }
+      const selected = await storedIdbKeys(candidate, !!stored);
+      // Only remove the original after this transaction saved the same key.
+      if (legacy && selected === candidate && localStorage.getItem(LS_KEY) === raw) localStorage.removeItem(LS_KEY);
+      return selected;
+    } catch { /* Keep the non-extractable copy available to this tab. */ }
   }
-  const fromLs = await loadLocalJwkKeys();
-  if (fromLs) return fromLs;
-  const pair = await generateDeviceKeyPair(false);
-  try {
-    return await storedIdbKeys(pair);
-  } catch {
-    // Browsers without CryptoKey storage can persist the existing JWK format.
-  }
-  try {
-    if (typeof localStorage !== "undefined") {
-      const exportable = await generateDeviceKeyPair(true);
-      await saveLocalJwkKeys(exportable);
-      return exportable;
-    }
-  } catch {
-    // Storage denied. Keep the non-extractable keypair for this session.
-  }
-  return pair;
+  storageWarning = stored
+    ? "The browser could not upgrade its stored key. This tab uses a non-extractable copy."
+    : legacy
+      ? "The browser could not finish migrating the previous device key. Its original copy remains in local storage."
+      : "The browser could not confirm permanent key storage. Your signing key may change when you reload. Keep the signed file and confirm its fingerprint.";
+  return candidate;
 }
 
 /** Share a single signing identity between overlapping exports in this tab. */

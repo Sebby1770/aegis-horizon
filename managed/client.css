@@ -1,0 +1,24 @@
+#teamReviews {
+  color: #e7f2fa;
+  background: #0d1b29;
+  border: 1px solid #395367;
+  border-radius: 14px;
+  width: min(640px, calc(100% - 24px));
+  max-height: 88dvh;
+  padding: clamp(14px, 4vw, 26px);
+  overflow-wrap: anywhere;
+}
+#teamReviews::backdrop { background: rgb(3 9 17 / 76%); }
+#teamReviews [hidden] { display: none; }
+#teamReviews .team-line { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+#teamReviews .team-line > * { margin: 0; }
+#teamReviews section { border-top: 1px solid #395367; margin-top: 18px; padding: 14px 0 0; }
+#teamReviews h3 { font-size: 1.05rem; margin: 0 0 12px; }
+#teamReviews p, #teamReviews dt, #teamReviews summary { color: #b3cbda; line-height: 1.55; font-size: .9rem; }
+#teamReviews [role=status], #teamReviews [data-save] { color: #8eeccc; }
+#teamReviews [data-delete] { color: #ffb4a8; }
+#teamReviews dl { display: grid; grid-template-columns: 32% minmax(0,1fr); gap: 8px 12px; }
+#teamReviews dd { margin: 0; }
+#teamReviews select { width: 100%; margin: 8px 0; }
+#teamReviews details { margin-top: 14px; }
+#teamReviews code { font-size: .8rem; }

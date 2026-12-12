@@ -1,3 +1,4 @@
+import { normalizeEvidenceLog } from "./studio-evidence.js";
 import { CONTROL_KEYS, MAX_SNAPSHOTS, sanitizeSnapshotList } from "./sanitize.js";
 
 export const DEFAULT_PROFILE_NAME = "Default";
@@ -35,6 +36,8 @@ function normalizeProfile(profile, catalogs) {
     return [key, profile.controls == null ? DEFAULT_CONTROLS[key] : value === true || value === 1 || value === "true"];
   }));
   const clean = { mission, lens, horizon: Number(horizon), pressure, controls };
+  const evidenceLog = normalizeEvidenceLog(profile.evidenceLog, catalogs.missions);
+  if (evidenceLog.length) clean.evidenceLog = evidenceLog;
   if (typeof profile.savedAt === "string" && Number.isFinite(Date.parse(profile.savedAt))) {
     clean.savedAt = profile.savedAt;
   }
@@ -73,7 +76,8 @@ export function readPortfolio(data, catalogs, snapshotLimit = MAX_SNAPSHOTS) {
 function samePosture(a, b) {
   return a.mission === b.mission && a.lens === b.lens && a.horizon === b.horizon &&
     Object.keys(DEFAULT_PRESSURE).every(key => a.pressure[key] === b.pressure[key]) &&
-    CONTROL_KEYS.every(key => a.controls[key] === b.controls[key]);
+    CONTROL_KEYS.every(key => a.controls[key] === b.controls[key]) &&
+    JSON.stringify(a.evidenceLog ?? []) === JSON.stringify(b.evidenceLog ?? []);
 }
 
 function availableName(profiles, name, profile) {

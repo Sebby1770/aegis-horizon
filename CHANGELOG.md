@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.0.0] — 2026-12-12
+
+- Model Global Sign-in releases, compare rollout options, test assumptions against an error budget and inspect scoped rehearsal evidence.
+- Preview service, policy, reliability and evidence imports. Sign a decision, verify and replay it offline, revisit the policy and print a linked brief.
+- Group decisions by dependency, log paired review outcomes and compare historical estimates with a rollout-only baseline in Pilot lab.
+- Align the 11 exercise missions across roles, charts and reports. Review proof by claim and plan safeguards against effort and delivery constraints.
+- Move local signing keys to non-extractable browser storage. Add an optional authenticated team register with service signatures, aggregate metrics and constrained drafts.
+
 ## [2.5.0] — 2026-12-06
 
 - Stage multiple safeguards, compare their combined effect on integrity, continuity, and coverage, then apply or discard the plan. Snapshot comparisons show which controls changed.

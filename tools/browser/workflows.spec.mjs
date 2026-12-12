@@ -14,6 +14,7 @@ test("a staged safeguard plan can be discarded or applied to the live twin", asy
   const apply = planner.getByRole("button", { name: "Apply to twin" });
 
   await launch.click();
+  await expect(planner.locator("#planCsf tr")).toHaveCount(6);
   await expect(apply).toBeDisabled();
   await evidence.check();
   await privacy.uncheck();

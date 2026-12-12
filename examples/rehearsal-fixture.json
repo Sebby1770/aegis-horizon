@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "synthetic": true,
+  "source": "Synthetic exercise generator",
+  "scope": "Use the scenario's active cohort union in percent. Unknown overlap stays unresolved.",
+  "recovery": "Use the scenario's recovery time in minutes.",
+  "conflict": "Add a second observation with a different recovery time.",
+  "reviewer": "Exercise facilitator",
+  "validityHours": 24
+}

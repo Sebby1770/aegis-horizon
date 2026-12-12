@@ -1,25 +1,54 @@
-# Aegis Horizon
+# Aegis Horizon 3.0
 
-Aegis Horizon is a local-first cyber resilience studio for defensive tabletop exercises. Choose a mission, change its operating pressures, and see what happens to its crown jewel, continuity forecast, and recovery plan. The eleven missions span hospitals, ports, treasury, research, civic sensors, water, orbital logistics, rail, power, aviation, and manufacturing.
+**Would you approve a 5% rollout if a shared session service exposed 40% of traffic?**
 
-[Open the studio on GitHub Pages](https://sebby1770.github.io/aegis-horizon/)
+Aegis Horizon helps a release owner answer that question, challenge a recovery assumption and sign a decision that another reviewer can reproduce. The browser runs the calculations locally. The optional team service handles shared summaries and read-only integrations.
 
-![Hospital mission with its trust map, safeguard controls, and decision summary](assets/studio-preview.png)
+[Watch the 26-second walkthrough](examples/walkthrough.mp4) · [Read the one-page brief](examples/release-brief.pdf) · [Download a signed review](examples/signed-review.json) · [Run the rehearsal](docs/release-review.md)
+
+![Global Sign-in release review showing 120,000 modeled failures, a 45,000 limit and the session dependency](assets/release-preview.png)
 
 ## Run locally
 
-From the repository root, run `npm start` and open [the local studio](http://127.0.0.1:4173). The start command uses Python 3 and serves the studio on the loopback interface. The app ships as static HTML, CSS, and JavaScript with zero runtime npm dependencies. No install step is required to use it.
+From the repository root, run `npm start` or `python3 tools/serve.py`. The loopback server requires Python 3. The browser app has no runtime npm dependencies. Open [Release review](http://127.0.0.1:4173/review.html), [Portfolio](http://127.0.0.1:4173/review.html#portfolio), [Pilot lab](http://127.0.0.1:4173/review.html#pilot) or [Twin studio](http://127.0.0.1:4173/). The studio is also the entry point on [GitHub Pages](https://sebby1770.github.io/aegis-horizon/).
 
-## Try a hospital rehearsal
+## Challenge the release
 
-1. Start with **Care Mesh**. The map shows how the clinical agent, ward devices, identity service, and offline pack connect to the patient continuity ledger. Open **Map details** to read the asset and trust-path summary.
-2. In **Mission controls → Snapshots**, capture a baseline. Open **System twin → Plan**, enable **Signed system evidence**, and turn off **Privacy review boundary**. With the default settings, integrity rises from 71 to 79 while continuity falls from 91 to 84. The preview lets you see that trade-off before you choose **Apply to twin** or **Discard**.
-3. Apply the plan and capture a second snapshot. **Snapshots → Compare** shows the change in each score alongside the safeguards you switched.
-4. Under **Mission briefing**, step through the tabletop timeline. Open **Policy packet** to print the board report or download the policies, techniques, timeline, and evidence.
+The Global Sign-in exercise assumes 100,000 eligible requests per minute, a fault that affects 20% of exposed requests and a 15-minute recovery. The release owner allocates 45,000 of the 180,000 failures left in the service budget.
 
-On narrow screens, expand **Mission controls** to change the sector, lens, horizon, pressures, or safeguards.
+| Rollout | Effective exposure | Modeled failed requests | Decision |
+| --- | ---: | ---: | --- |
+| Isolated | 5% | 15,000 | Eligible for owner review with current proof |
+| Shared sessions | 40% | 120,000 | Hold, 75,000 above the limit |
+| Full launch | 100% | 300,000 | Hold, 255,000 above the limit |
+| Defer | 0% | 0 | Reassess before launch |
 
-## Read the model
+1. Switch between **Shared** and **Isolated**. Inspect the paths and the source of the exposure assumption. Double restore time and watch affordable exposure halve.
+2. In **Evidence**, expire the isolated rehearsal. The model still gives an impact estimate, but eligibility changes. Try a conflict and record a reviewer's disposition.
+3. Compare interventions at four engineer-days, then reduce available capacity to one. **Record decision** captures the rationale, reviewer, next action, stop conditions, dissent and next review date.
+4. Open **Portfolio** to inspect dependencies, replay a decision under another policy, print a brief or create a revision. Verify the signed file in a fresh browser and check its key fingerprint with the signer.
+5. In **Pilot lab**, run ten historical exercises. Inspect the missed limit before interpreting the averages. Log actual outcomes separately to measure preparation time, corrections, follow-up and estimate error.
+
+All included cases are synthetic. The estimates describe failed requests if a specific fault occurs. Aegis does not forecast incident likelihood, identify affected people or deploy changes. The [field guide](docs/release-review.md) covers units, source formats, limitations, the rehearsal and a 90-day pilot protocol.
+
+## Choose a sharing boundary
+
+- **Local review** works offline after the page loads. Use **Export scenario JSON** to keep work in progress. Signed decisions and their outcomes stay in this browser until exported, shared or deleted. The redacted summary omits names, service details and free text. Review the remaining measurements before sharing.
+- **Team reviews** requires a separately configured [managed service](managed/README.md) and an authenticating proxy. Connecting, sharing a selected summary, previewing a catalog or Prometheus aggregate, and requesting a constrained draft are explicit actions. The static app works without this service. See [data flow and retention](docs/data-flow.md).
+- **Signing** requires WebCrypto on localhost or HTTPS. New device keys use non-extractable private keys. The browser normally persists them in IndexedDB. WebKit 26.5 uses a session key for first-time signing because that engine can stall on the storage write. If persistence is unavailable, keep your signed downloads and verify the fingerprint again after a reload. Device signatures bind content to a key. Establish reviewer identity and the credibility of evidence independently.
+
+## Explore the twin studio
+
+The eleven tabletop missions cover healthcare, ports, treasury, research, civic sensors, water, orbital logistics, rail, power, aviation and manufacturing. Board, SOC and Trust now use the same underlying model. Each chart uses the same 30-, 90- and 180-day results as its summary and report. The CSF function values are Aegis exercise scores.
+
+1. Open **Care Mesh → Map details** to inspect the patient continuity ledger and its trust paths. Capture a baseline in **Mission controls → Snapshots**.
+2. Open **System twin → Plan**. Enable **Signed system evidence** and leave the privacy boundary in place. Compare all 16 plans and inspect the current and target CSF exercise scores. Change effort, deadlines, requirements or proof prerequisites before applying the plan.
+3. Open **Mission briefing → Evidence Ledger** and record a dated, scoped review. A control switch alone cannot satisfy a claim. Save the profile and compare a later snapshot with the baseline.
+4. Step through the tabletop timeline. Use **Policy packet** to print or export the policies, techniques, timeline and evidence.
+
+On narrow screens, expand **Mission controls** to change the sector, lens, horizon, pressures or safeguards.
+
+## Read the studio model
 
 | View | What to look for |
 | --- | --- |
@@ -31,9 +60,9 @@ On narrow screens, expand **Mission controls** to change the sector, lens, horiz
 
 Scores are deterministic outputs of the included scenario models. Teams can use them to compare assumptions during an exercise. The studio uses the local mission catalog for every calculation.
 
-## Save, restore, and share
+## Save, restore, and share studio profiles
 
-- **Save** writes the current twin under the profile name. **Save As** lets you name another profile. **Load** restores its mission, lens, horizon, pressures, and safeguards.
+- **Save** writes the current twin under the profile name. **Save As** lets you name another profile. **Load** restores its mission, lens, horizon, pressures, safeguards and evidence history.
 - **Snapshot** records the scores and inputs at a point in time. The workspace holds up to 40 snapshots. Capturing a new one at capacity replaces the oldest entry in the list.
 - **Export** in Local Profile downloads a JSON backup containing all named profiles, the active name, current settings, and snapshots. **Import** restores the current twin and merges the backup. If a name already belongs to different settings, the imported profile receives a numbered suffix. Re-importing the same backup reuses matching profiles and snapshot IDs. Existing snapshots have priority when the list is full.
 - Older single-profile saves, separate snapshot stores, and v1 portfolio files are supported. A portfolio import writes profiles and snapshots together.
@@ -47,7 +76,7 @@ Open **Policy packet** and choose a format. JSON contains the modeled posture, c
 
 WebCrypto is available on HTTPS and localhost in supported browsers. Without it, plain JSON export still works and records the digest as unavailable.
 
-## Keyboard
+## Studio keyboard shortcuts
 
 | Key | Action |
 | --- | --- |
@@ -59,7 +88,7 @@ WebCrypto is available on HTTPS and localhost in supported browsers. Without it,
 
 ## Validate
 
-Run `npm test` for the install-free Node tests and catalog validation. The suite covers scoring, graph analysis, scenario links, saved data, dialog focus, and packet signing and verification.
+Use Node 24 for the test suite. Run `npm test` for the install-free evaluator, import, catalog, pilot, graph, workspace and signature checks. In a full clone that includes commit `45b53a6`, run `node tools/v25-baseline.mjs` to reproduce the original role, chart and evidence discrepancies and the 40,095 safeguard comparisons.
 
 For the browser regression suite, run the following from the repository root.
 
@@ -69,14 +98,27 @@ npx playwright install chromium
 npm run test:browser
 ```
 
+Run the managed tests in an isolated environment after installing the browser tooling. The tests use an ephemeral local database, a simulated identity proxy and provider fixtures. No provider accounts are needed.
+
+```sh
+python3 -m venv "$HOME/.aegis-horizon/venv"
+. "$HOME/.aegis-horizon/venv/bin/activate"
+python -m pip install -r managed/requirements.txt
+python -m unittest discover -s managed -p 'test_*.py'
+node managed/browser-test.mjs
+```
+
 ## Project layout
 
+- `review.html` and `src/review*.js` present the review, journal and signed records. `src/release-model.js` owns the calculation, evidence and import contract.
+- `src/historical.js` and `src/pilot-planning.js` provide historical replay, reviewer feedback and the operating case.
+- `src/studio-evidence.js`, `src/studio-planner.js` and `src/safeguard-plans.js` manage claim history and constrained planning.
 - `index.html` and `src/styles.css` define the responsive studio.
 - `src/data.js`, `src/score.js`, and `src/techniques.js` hold the missions, scoring model, graph analysis, and defensive technique catalog.
 - `src/app.js` connects the controls, canvas, reports, and file operations. `src/portfolio.js`, `src/sanitize.js`, `src/share.js`, `src/focus.js`, and `src/sign.js` handle saved workspaces, data validation, links, keyboard focus, and cryptography.
 - `tools/` contains the Node tests and static validation. Release history is in [the changelog](CHANGELOG.md).
 
-For GitHub Pages, publish the repository root from the `main` branch. The included `.nojekyll` file supports serving the application directly.
+GitHub Pages can serve the static app from the repository root on the `main` branch. Keep all private data and operational settings outside the repository. The included `.nojekyll` file supports serving the application directly.
 
 ## Security
 

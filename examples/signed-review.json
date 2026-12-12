@@ -1,0 +1,297 @@
+{
+  "body": {
+    "id": "f7bc71ba-5a04-4edb-8ed4-c5efa62ae3c5",
+    "parent": null,
+    "schema": "aegis-horizon/review/1",
+    "scenario": {
+      "version": 1,
+      "synthetic": true,
+      "service": "Global Sign-in",
+      "build": "auth-241",
+      "environment": "production",
+      "owner": "Identity SRE",
+      "mode": "shared",
+      "rpm": 100000,
+      "rolloutPct": 5,
+      "sharedPct": 35,
+      "overlapPct": 0,
+      "failurePct": 20,
+      "recoveryMin": 15,
+      "capacityDays": 4,
+      "window": {
+        "start": "2026-11-06T00:00:00.000Z",
+        "end": "2026-12-06T00:00:00.000Z",
+        "requests": 4320000000,
+        "spent": 1980000,
+        "sloPct": 99.95
+      },
+      "policy": {
+        "version": "1",
+        "owner": "Release director",
+        "allocationPct": 25
+      },
+      "sources": {
+        "traffic": "Synthetic 30-day sign-in aggregate",
+        "scope": "Session dependency exercise",
+        "failure": "20% conditional fault assumption",
+        "recovery": "End-to-end recovery rehearsal",
+        "budget": "Exercise reliability policy"
+      },
+      "dependencies": [
+        {
+          "from": "Sign-in",
+          "to": "Session service",
+          "required": true,
+          "shared": false,
+          "fallbackPct": 0,
+          "source": "Service catalog"
+        },
+        {
+          "from": "Returning sessions",
+          "to": "Session service",
+          "required": true,
+          "shared": true,
+          "fallbackPct": 0,
+          "source": "Cohort rehearsal"
+        },
+        {
+          "from": "Sign-in",
+          "to": "Profile cache",
+          "required": false,
+          "shared": false,
+          "fallbackPct": 100,
+          "source": "Service catalog"
+        }
+      ],
+      "evidence": [
+        {
+          "id": "fixture-scope",
+          "claim": "scope",
+          "unit": "percent",
+          "synthetic": true,
+          "service": "Global Sign-in",
+          "environment": "production",
+          "build": "auth-241",
+          "mode": "shared",
+          "value": 40,
+          "observedAt": "2026-12-05T23:00:00.000Z",
+          "expiresAt": "2026-12-06T23:00:00.000Z",
+          "reviewedAt": "2026-12-05T23:01:00.000Z",
+          "reviewer": "Exercise facilitator",
+          "source": "examples/rehearsal-fixture.json",
+          "digest": "3a86b0551db5ba940f1ebead2052744d5f07d94ead271918c0419b49d8ac7382"
+        },
+        {
+          "id": "fixture-recovery",
+          "claim": "recovery",
+          "unit": "minutes",
+          "synthetic": true,
+          "service": "Global Sign-in",
+          "environment": "production",
+          "build": "auth-241",
+          "mode": "shared",
+          "value": 15,
+          "observedAt": "2026-12-05T23:00:00.000Z",
+          "expiresAt": "2026-12-06T23:00:00.000Z",
+          "reviewedAt": "2026-12-05T23:01:00.000Z",
+          "reviewer": "Exercise facilitator",
+          "source": "examples/rehearsal-fixture.json",
+          "digest": "3a86b0551db5ba940f1ebead2052744d5f07d94ead271918c0419b49d8ac7382"
+        }
+      ]
+    },
+    "decision": {
+      "disposition": "Hold",
+      "reviewer": "Exercise release lead",
+      "dependency": "Session service",
+      "reviewAt": "2026-12-07T00:00:00.000Z",
+      "rationale": "Modeled failures exceed the release allocation.",
+      "next": "Identity SRE to rehearse session isolation on auth-241 before the next review.",
+      "stop": "Hold if shared sessions remain in scope, restore time exceeds 15 minutes or either proof expires.",
+      "dissent": ""
+    },
+    "assessment": {
+      "version": "3.0.0",
+      "asOf": "2026-12-06T00:00:00.000Z",
+      "status": "hold",
+      "reasons": [
+        "Modeled failures exceed the release allocation."
+      ],
+      "issues": [],
+      "impact": 120000,
+      "impactMin": 120000,
+      "exposurePct": 40,
+      "exposureMinPct": 40,
+      "allowedExposurePct": 15,
+      "allowedRecoveryMin": 5.625,
+      "budget": 2160000,
+      "remaining": 180000,
+      "cap": 45000,
+      "headroom": -75000,
+      "evidence": [
+        {
+          "id": "fixture-scope",
+          "claim": "scope",
+          "unit": "percent",
+          "synthetic": true,
+          "service": "Global Sign-in",
+          "environment": "production",
+          "build": "auth-241",
+          "mode": "shared",
+          "value": 40,
+          "observedAt": "2026-12-05T23:00:00.000Z",
+          "expiresAt": "2026-12-06T23:00:00.000Z",
+          "reviewedAt": "2026-12-05T23:01:00.000Z",
+          "reviewer": "Exercise facilitator",
+          "source": "examples/rehearsal-fixture.json",
+          "digest": "3a86b0551db5ba940f1ebead2052744d5f07d94ead271918c0419b49d8ac7382",
+          "status": "current",
+          "reason": "Reviewed and in scope."
+        },
+        {
+          "id": "fixture-recovery",
+          "claim": "recovery",
+          "unit": "minutes",
+          "synthetic": true,
+          "service": "Global Sign-in",
+          "environment": "production",
+          "build": "auth-241",
+          "mode": "shared",
+          "value": 15,
+          "observedAt": "2026-12-05T23:00:00.000Z",
+          "expiresAt": "2026-12-06T23:00:00.000Z",
+          "reviewedAt": "2026-12-05T23:01:00.000Z",
+          "reviewer": "Exercise facilitator",
+          "source": "examples/rehearsal-fixture.json",
+          "digest": "3a86b0551db5ba940f1ebead2052744d5f07d94ead271918c0419b49d8ac7382",
+          "status": "current",
+          "reason": "Reviewed and in scope."
+        }
+      ],
+      "alternatives": [
+        {
+          "mode": "shared",
+          "exposurePct": 40,
+          "exposureMinPct": 40,
+          "impact": 120000,
+          "impactMin": 120000
+        },
+        {
+          "mode": "isolated",
+          "exposurePct": 5,
+          "exposureMinPct": 5,
+          "impact": 15000,
+          "impactMin": 15000
+        },
+        {
+          "mode": "full",
+          "exposurePct": 100,
+          "exposureMinPct": 100,
+          "impact": 300000,
+          "impactMin": 300000
+        },
+        {
+          "mode": "defer",
+          "exposurePct": 0,
+          "exposureMinPct": 0,
+          "impact": 0,
+          "impactMin": 0
+        }
+      ],
+      "options": [
+        {
+          "id": "current",
+          "label": "Current plan",
+          "days": 0,
+          "exposurePct": 40,
+          "recoveryMin": 15,
+          "impact": 120000,
+          "feasible": false,
+          "reasons": [
+            "Release allocation exceeded or exhausted."
+          ],
+          "pareto": false
+        },
+        {
+          "id": "recover",
+          "label": "Faster recovery",
+          "days": 2,
+          "exposurePct": 40,
+          "recoveryMin": 5,
+          "impact": 40000,
+          "feasible": true,
+          "reasons": [],
+          "pareto": true
+        },
+        {
+          "id": "isolate",
+          "label": "Isolate cohort",
+          "days": 4,
+          "exposurePct": 5,
+          "recoveryMin": 15,
+          "impact": 15000,
+          "feasible": true,
+          "reasons": [],
+          "pareto": true
+        },
+        {
+          "id": "both",
+          "label": "Both changes",
+          "days": 6,
+          "exposurePct": 5,
+          "recoveryMin": 5,
+          "impact": 5000,
+          "feasible": false,
+          "reasons": [
+            "Requires 2 more engineer-days."
+          ],
+          "pareto": false
+        }
+      ],
+      "dependencies": [
+        {
+          "from": "Sign-in",
+          "to": "Session service",
+          "required": true,
+          "shared": false,
+          "fallbackPct": 0,
+          "source": "Service catalog",
+          "active": true
+        },
+        {
+          "from": "Returning sessions",
+          "to": "Session service",
+          "required": true,
+          "shared": true,
+          "fallbackPct": 0,
+          "source": "Cohort rehearsal",
+          "active": true
+        },
+        {
+          "from": "Sign-in",
+          "to": "Profile cache",
+          "required": false,
+          "shared": false,
+          "fallbackPct": 100,
+          "source": "Service catalog",
+          "active": true
+        }
+      ]
+    },
+    "inputDigest": "72f9bcf260a1453a84a5ab7caf9dc273be85ea0bd24bac65b9c4897f99c54cca"
+  },
+  "publicKey": {
+    "crv": "P-256",
+    "ext": true,
+    "key_ops": [
+      "verify"
+    ],
+    "kty": "EC",
+    "x": "lz8n-Sz8cS_Kv8fN1oF56cfRu5q3wiOI80s8QtdO9-w",
+    "y": "2NsmH8f9bhRITlWMggMfvgXloWafIFpwPfxrENH-kRs",
+    "note": "device key, not a secret of the twin"
+  },
+  "alg": "ECDSA-P256-SHA256",
+  "digest": "6395fddaae9309337559e624b6c8cd087a0fd8023d653fa56b5f3f1e956ae3bd",
+  "signature": "RrpxFRaqnm+Rpcb76/bJ4I2OFEmvnl5PjOMAr67KL9Fbswxym3dSMUTZyju+fBFGdk03IBPB8nY2FAEtYh8K/Q=="
+}

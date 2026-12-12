@@ -98,6 +98,12 @@ button {
   text-decoration: none;
 }
 
+.section-nav .release-link {
+  background: #16322b;
+  color: var(--green);
+  white-space: nowrap;
+}
+
 .section-nav a:hover {
   background: var(--surface-2);
   color: var(--text);
@@ -1242,6 +1248,10 @@ h2 {
   gap: 8px;
 }
 
+.horizon-strip [aria-current="true"] {
+  border-color: var(--green);
+}
+
 .horizon-strip:empty {
   display: none;
 }
@@ -1463,7 +1473,7 @@ h2 {
   line-height: 1.42;
 }
 
-.evidence-panel canvas {
+.horizon-card canvas {
   display: block;
   width: 100%;
   height: 132px;
@@ -1475,7 +1485,7 @@ h2 {
 
 .evidence-row {
   display: grid;
-  grid-template-columns: 42px minmax(0, 1fr);
+  grid-template-columns: 64px minmax(0, 1fr) auto;
   align-items: center;
   min-height: 40px;
   gap: 8px;
@@ -1497,6 +1507,121 @@ h2 {
   background: rgba(124, 255, 178, 0.12);
   color: var(--green);
 }
+
+.evidence-row small,
+.records-list small {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--muted);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.evidence-row .icon-button,
+.records-list .icon-button {
+  font-size: 0.8rem;
+  height: 36px;
+}
+
+#proofForm .muted-copy,
+.evidence-panel .muted-copy,
+#planLimits .muted-copy,
+.plan-alternatives .muted-copy {
+  margin: 10px 0;
+}
+
+.map-details h3 {
+  font-size: 0.85rem;
+  margin: 12px 0 0;
+}
+
+#assetList, #pathList {
+  color: var(--soft);
+  font-size: 0.84rem;
+  line-height: 1.6;
+  padding-left: 18px;
+}
+
+#planLimits summary,
+.plan-alternatives summary {
+  color: var(--cyan);
+  font-weight: 600;
+  font-size: 0.9rem;
+  padding: 7px 0;
+}
+
+#costEditor fieldset {
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+#costEditor legend {
+  padding: 0 5px;
+  color: var(--soft);
+  font-size: 0.9rem;
+}
+
+.policy-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr));
+  gap: 11px;
+  margin: 8px 0;
+}
+
+.policy-fields label {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+  color: var(--soft);
+  font-size: 0.85rem;
+}
+
+.policy-fields input:not([type=checkbox]),
+.policy-fields select {
+  width: 100%;
+  min-width: 0;
+  padding: 8px;
+  font: inherit;
+  background: var(--ink);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+
+.policy-fields .full-field { grid-column: 1 / -1; }
+.policy-fields .required-control { display: flex; align-items: center; }
+.policy-fields input[type=checkbox] { accent-color: var(--green); }
+
+#proofError, #planFeasibility {
+  margin: 0;
+  color: var(--amber);
+  font-size: 0.86rem;
+  overflow-wrap: anywhere;
+}
+
+#planFeasibility[data-valid="true"] { color: var(--green); }
+
+.records-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 0.88rem;
+}
+
+.records-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.records-list li > div { min-width: 0; }
+.records-list small.delta-up { color: var(--green); }
 
 .evidence-row strong {
   color: var(--soft);
@@ -1566,6 +1691,13 @@ h2 {
   .decision-panel .metric-stack { grid-column: 1 / -1; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
+@media (min-width: 681px) and (max-width: 1050px) {
+  .topbar { flex-wrap: wrap; row-gap: 0; padding-top: 8px; }
+  .brand { margin-right: auto; }
+  .section-nav { order: 1; width: 100%; justify-content: center; }
+  :where(#overview, #mission-controls, #twin, #posture, #briefing) { scroll-margin-top: 110px; }
+}
+
 @media (max-width: 900px) {
   .studio-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .mission-dock { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1582,7 +1714,7 @@ h2 {
 @media (max-width: 680px) {
   .topbar { flex-wrap: wrap; row-gap: 2px; padding-top: 8px; }
   .section-nav { order: 1; width: 100%; margin: 0; }
-  .section-nav a { flex: 1; padding: 10px 0; text-align: center; }
+  .section-nav a { flex: 1 1 auto; padding: 10px 0; text-align: center; font-size: 0.76rem; }
   .brand { margin-right: auto; gap: 8px; }
   .brand img { width: 30px; height: 30px; }
   .brand strong { font-size: 1rem; }
@@ -1606,7 +1738,12 @@ h2 {
   .decision-panel .metric-stack { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .compare-pickers, .compare-headers { grid-template-columns: 1fr; }
   .modal-backdrop { padding: 10px; }
-  .modal-panel { padding: 12px; }
+  .modal-panel { padding: 12px; min-width: 0; }
+  .safeguard-plan { grid-template-columns: minmax(0, 1fr); }
+  .evidence-row { grid-template-columns: 54px minmax(0, 1fr) auto; }
+  .evidence-row .icon-button, .records-list .icon-button { height: 44px; }
+  #planLimits summary, .plan-alternatives summary { padding: 12px 0; }
+  .policy-fields input:not([type=checkbox]), .policy-fields select { min-height: 44px; font-size: 1rem; }
 }
 
 @media print {

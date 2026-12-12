@@ -1,0 +1,54 @@
+{
+  "kind": "service",
+  "version": 1,
+  "synthetic": true,
+  "service": "Account Search",
+  "build": "search-72",
+  "environment": "production",
+  "owner": "Search SRE",
+  "mode": "isolated",
+  "rpm": 25000,
+  "rolloutPct": 5,
+  "sharedPct": 35,
+  "overlapPct": 0,
+  "failurePct": 20,
+  "recoveryMin": 15,
+  "capacityDays": 4,
+  "window": {
+    "start": "2026-11-06T00:00:00.000Z",
+    "end": "2026-12-06T00:00:00.000Z",
+    "requests": 1080000000,
+    "spent": 480000,
+    "sloPct": 99.95
+  },
+  "policy": {
+    "version": "1",
+    "owner": "Release director",
+    "allocationPct": 25
+  },
+  "sources": {
+    "traffic": "Example search request counts",
+    "scope": "Lookup index ownership map",
+    "failure": "20% conditional fault assumption",
+    "recovery": "End-to-end recovery rehearsal",
+    "budget": "Exercise reliability policy"
+  },
+  "dependencies": [
+    {
+      "from": "Account Search",
+      "to": "Lookup index",
+      "required": true,
+      "shared": false,
+      "fallbackPct": 0,
+      "source": "Synthetic catalog"
+    },
+    {
+      "from": "Preferences",
+      "to": "Lookup index",
+      "required": true,
+      "shared": true,
+      "fallbackPct": 0,
+      "source": "Synthetic scope rehearsal"
+    }
+  ]
+}

@@ -1,3 +1,5 @@
+import { normalizeEvidenceLog } from "./studio-evidence.js";
+
 /**
  * Boundary validation for snapshots restored from outside the running page.
  *
@@ -79,6 +81,9 @@ export function sanitizeSnapshot(snap, index = 0, catalogs = {}) {
   if (typeof snap.lens === "string" && has(catalogs.lenses, snap.lens)) clean.lens = snap.lens;
   if (["string", "number"].includes(typeof snap.horizon) && has(catalogs.horizons, snap.horizon)) clean.horizon = Number(snap.horizon);
 
+  const evidenceLog = normalizeEvidenceLog(snap.evidenceLog, catalogs.missions);
+  if (evidenceLog.length) clean.evidenceLog = evidenceLog;
+  if (typeof snap.modelVersion === "string") clean.modelVersion = snap.modelVersion.slice(0, 32);
   return clean;
 }
 

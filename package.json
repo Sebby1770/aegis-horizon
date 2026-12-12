@@ -1,7 +1,7 @@
 {
   "name": "aegis-horizon",
-  "version": "2.5.0",
-  "description": "A local-first cyber resilience twin studio — command-center tabletop, NIST CSF 2.0 posture, and signed defensive policy packets.",
+  "version": "3.0.0",
+  "description": "Local-first release risk reviews with scoped evidence, signed decisions and a cyber resilience twin studio.",
   "type": "module",
   "scripts": {
     "start": "python3 tools/serve.py",

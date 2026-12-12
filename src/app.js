@@ -1,3 +1,5 @@
+import { evidenceLedger, normalizeReview } from "./studio-evidence.js";
+import { createStudioPlanner } from "./studio-planner.js";
 import { controlWeights, horizonProfiles, lenses, missions } from "./data.js";
 import { readScenarioFromUrl, scenarioUrl } from "./share.js";
 import { MAX_SNAPSHOTS, sanitizeSnapshotList } from "./sanitize.js";
@@ -13,6 +15,7 @@ import {
   canonicalJsonBytes,
   digestPacketPayload,
   ensureDeviceKeys,
+  signingStorageWarning,
   exportPublicJwk,
   PACKET_ALG,
   signPacket,
@@ -20,6 +23,7 @@ import {
   webCryptoAvailable
 } from "./sign.js";
 import {
+  STUDIO_MODEL,
   buildPacketCsv,
   buildPolicyRows as scorePolicyRows,
   clamp,
@@ -68,6 +72,8 @@ const snapshotsStorageKey = "aegis-horizon-snapshots-v1";
 
 const state = {
   mission: "caremesh",
+  evidenceLog: [],
+  evaluatedOn: new Date().toISOString().slice(0, 10),
   lens: "board",
   horizon: 90,
   pressure: { ...DEFAULT_PRESSURE },
@@ -143,6 +149,10 @@ const els = {
   signalList: document.querySelector("#signalList"),
   evidenceCount: document.querySelector("#evidenceCount"),
   evidenceList: document.querySelector("#evidenceList"),
+  proofForm: document.querySelector("#proofForm"),
+  proofModal: document.querySelector("#proofModal"),
+  assetList: document.querySelector("#assetList"),
+  pathList: document.querySelector("#pathList"),
   profileState: document.querySelector("#profileState"),
   profileNameInput: document.querySelector("#profileNameInput"),
   profileList: document.querySelector("#profileList"),
@@ -220,6 +230,7 @@ const els = {
   closeHelpOverlay: document.querySelector("#closeHelpOverlay")
 };
 
+const planner = createStudioPlanner(els.gapsModal, escapeHtml);
 const twinCtx = els.twinCanvas.getContext("2d");
 const continuityCtx = els.continuityCanvas.getContext("2d");
 
@@ -285,10 +296,6 @@ function decisionLoad() {
   return scoreDecisionLoad(...scoreArgs());
 }
 
-function evidenceReady() {
-  return scoreEvidenceReady(...scoreArgs());
-}
-
 function signalScore() {
   return scoreSignal(...scoreArgs());
 }
@@ -345,6 +352,14 @@ function setPressed(buttons, activeValue, dataName) {
 function tickUtcClock() {
   if (!els.utcClock) return;
   const iso = new Date().toISOString();
+  const day = iso.slice(0, 10);
+  if (day !== state.evaluatedOn) {
+    state.evaluatedOn = day;
+    renderEvidence();
+    renderCsfPanel();
+    els.resilienceMetric.textContent = String(scoreResilienceIndex(...scoreArgs()));
+    if (!els.gapsModal.hidden) renderPlanResults();
+  }
   els.utcClock.dateTime = iso;
   els.utcClock.textContent = iso.slice(11, 19) + "Z";
 }
@@ -427,6 +442,10 @@ function renderSignStatus() {
   const signed = Boolean(lastExportedPacket?.signed);
   els.signStatus.textContent = lastExportedPacket ? (signed ? "Last export signed" : "Last export unsigned") : "No packet exported";
   els.signStatus.classList.toggle("is-signed", signed);
+  if (signed && signingStorageWarning()) {
+    els.signStatus.textContent += " · Check key storage";
+    els.signStatus.title = signingStorageWarning();
+  }
 }
 
 function renderMissionButtons() {
@@ -534,31 +553,69 @@ function renderSignals() {
 }
 
 function renderEvidence() {
-  const ready = evidenceReady();
-  const active = mission();
-  els.evidenceCount.textContent = `${active.evidence.length} items`;
-  els.evidenceStatus.textContent = `${ready}/${active.evidence.length}`;
-  els.evidenceList.innerHTML = active.evidence
-    .map((item, index) => {
-      const complete = index < ready;
-      return `
-        <article class="evidence-row" data-ready="${complete}">
-          <span>${complete ? "Ready" : "Open"}</span>
-          <strong>${escapeHtml(item)}</strong>
-        </article>
-      `;
-    })
-    .join("");
+  const ledger = evidenceLedger(state, mission());
+  const ready = ledger.filter(row => row.status === "Current").length;
+  els.evidenceCount.textContent = `${ready} of ${ledger.length} current`;
+  els.evidenceStatus.textContent = `${ready}/${ledger.length}`;
+  els.evidenceList.innerHTML = ledger.map(({ claim, status, history }, index) => {
+    const latest = history.at(-1);
+    const detail = latest?.source ? `${latest.source} · ${latest.owner} · through ${latest.expiresOn}` : "";
+    return `<article class="evidence-row" data-ready="${status === "Current"}">
+      <span>${status}</span>
+      <div><strong>${escapeHtml(claim)}</strong><small>${escapeHtml(detail)}</small></div>
+      <button type="button" class="icon-button is-wide" data-review="${index}"
+        aria-label="Review ${escapeHtml(claim)}">Review</button>
+    </article>`;
+  }).join("");
 }
 
-function futureSeries() {
-  const active = mission();
-  const controlLift = coverage() * 0.06;
-  const pressureDrag = Math.max(0, pressureScore() - 45) * 0.12;
-  return active.future.map((value, index) => {
-    const horizonSlope = state.horizon === 180 ? index * 1.6 : state.horizon === 30 ? index * -0.45 : index * 0.55;
-    return clamp(value * horizon().maturity + controlLift - pressureDrag + horizonSlope, 8, 98);
+function openEvidenceReview(index) {
+  const row = evidenceLedger(state, mission())[index];
+  const form = els.proofForm;
+  form.reset();
+  form.dataset.item = String(index);
+  form.elements.observedOn.max = state.evaluatedOn;
+  form.elements.observedOn.value = state.evaluatedOn;
+  document.querySelector("#proofTitle").textContent = row.claim;
+  document.querySelector("#proofScope").textContent =
+    `${mission().label} · ${mission().code} · ${row.status}. The latest review supersedes the previous one.`;
+  document.querySelector("#proofError").textContent = "";
+  document.querySelector("#proofHistory").innerHTML = row.history.slice().reverse().map(review => {
+    if (review.disposition === "Invalid") return "<li>Invalid imported record</li>";
+    return `<li><div>
+      <strong>${escapeHtml(review.disposition)} · ${escapeHtml(review.source)}</strong>
+      <small>${escapeHtml(review.scope)} · ${review.observedOn} to ${review.expiresOn} · Owner ${escapeHtml(review.owner)}</small>
+      <small>${escapeHtml(review.reviewer)} on ${review.reviewedAt.slice(0, 10)} · ${escapeHtml(review.reason)}</small>
+    </div></li>`;
+  }).join("") || "<li>No reviews yet.</li>";
+  openOverlay(els.proofModal, form.elements.owner);
+}
+
+function recordEvidenceReview(event) {
+  event.preventDefault();
+  const form = els.proofForm;
+  const index = Number(form.dataset.item);
+  const entry = normalizeReview({
+    ...Object.fromEntries(new FormData(form)),
+    mission: state.mission,
+    scope: mission().code,
+    claim: mission().evidence[index],
+    reviewedAt: new Date().toISOString()
   });
+  if (!entry) {
+    document.querySelector("#proofError").textContent =
+      "Complete each field. Observation must be on or before today and the expiry date.";
+    return;
+  }
+  state.evidenceLog = [...state.evidenceLog, entry];
+  closeOverlay(els.proofModal);
+  markProfileChanged();
+  renderDashboard();
+  els.evidenceList.querySelector(`[data-review="${index}"]`).focus();
+}
+
+function projections() {
+  return horizonStrip(state, mission(), lens(), horizonProfiles, controlWeights);
 }
 
 function renderDashboard() {
@@ -601,6 +658,13 @@ function renderDashboard() {
       : "isolated none"
   );
   els.mapTelemetry.textContent = telemetry.join(" · ");
+  els.assetList.innerHTML = active.nodes.map(node =>
+    `<li>${escapeHtml(node.label)} · ${escapeHtml(node.type)} · ${assetScore(node)}%</li>`
+  ).join("");
+  els.pathList.innerHTML = active.links.map(([from, to, label]) => {
+    const endpoints = [from, to].map(id => nodeById(active.nodes, id)?.label ?? id);
+    return `<li>${escapeHtml(endpoints.join(" ↔ "))} · ${escapeHtml(label)}</li>`;
+  }).join("");
   if (els.dominantPressure) {
     const pressure = dominantPressure(state);
     els.dominantPressure.textContent = `${pressure.key} ${Math.round(pressure.value)}`;
@@ -782,6 +846,10 @@ function nodeHeatColor(weight, alpha = 1) {
   return alpha === 1 ? `rgb(${r}, ${g}, ${b})` : `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
+function assetScore(node) {
+  return Math.round(clamp(node.weight * 100 + pressureScore() * 0.18 - coverage() * 0.08, 5, 98));
+}
+
 function drawTwin() {
   const rect = resizeCanvas(els.twinCanvas, twinCtx);
   const width = rect.width;
@@ -870,7 +938,6 @@ function drawTwin() {
   drawRecoveryLane(twinCtx, nodes, pulse);
 
   nodes.forEach((node, index) => {
-    const nodeScore = clamp(node.weight * 100 + pressureScore() * 0.18 - coverage() * 0.08, 5, 98);
     const nodeScale = Math.min(1, width / 540);
     const radius = (19 + node.weight * 17 + Math.sin(pulse * 0.035 + index) * 1.8) * nodeScale;
     const color = state.heat ? nodeHeatColor(node.weight) : (typeColor[node.type] ?? colors.cyan);
@@ -902,7 +969,7 @@ function drawTwin() {
     twinCtx.fillText(node.label, labelX, node.py + radius + 16);
     twinCtx.fillStyle = colors.muted;
     twinCtx.font = "700 11px Inter, ui-sans-serif, system-ui, sans-serif";
-    twinCtx.fillText(`${Math.round(nodeScore)}%`, node.px, node.py + 4);
+    twinCtx.fillText(`${assetScore(node)}%`, node.px, node.py + 4);
     twinCtx.restore();
   });
 
@@ -955,42 +1022,33 @@ function drawContinuity() {
   const rect = resizeCanvas(els.continuityCanvas, continuityCtx);
   const width = rect.width;
   const height = rect.height;
-  const data = futureSeries();
-  els.continuityCanvas.setAttribute("aria-label", `Continuity forecast scores out of 100: ${data.map(Math.round).join(", ")}.`);
-  const padding = 24;
-  const innerWidth = width - padding * 2;
-  const innerHeight = height - padding * 2;
+  const rows = projections();
+  els.continuityCanvas.setAttribute("aria-label",
+    "Continuity by horizon. " + rows.map(row => `${row.label} ${row.continuity}%`).join(", "));
+  const padding = 28;
+  const x = row => padding + (width - 2 * padding) * (row.days - 30) / 150;
+  const y = row => height - padding - (row.continuity / 100) * (height - padding * 2);
 
-  continuityCtx.clearRect(0, 0, width, height);
+  continuityCtx.save();
   continuityCtx.fillStyle = "#07101c";
   continuityCtx.fillRect(0, 0, width, height);
   drawGrid(continuityCtx, width, height, 38);
-
-  continuityCtx.save();
-  continuityCtx.strokeStyle = "rgba(154, 165, 154, 0.35)";
-  continuityCtx.lineWidth = 1;
+  continuityCtx.strokeStyle = colors.cyan;
+  continuityCtx.lineWidth = 2;
   continuityCtx.beginPath();
-  continuityCtx.moveTo(padding, height - padding);
-  continuityCtx.lineTo(width - padding, height - padding);
-  continuityCtx.stroke();
-
-  continuityCtx.strokeStyle = continuityScore() >= 66 ? colors.safe : colors.amber;
-  continuityCtx.lineWidth = 4;
-  continuityCtx.beginPath();
-  data.forEach((value, index) => {
-    const x = padding + (innerWidth / (data.length - 1)) * index;
-    const y = height - padding - (value / 100) * innerHeight;
-    if (index === 0) continuityCtx.moveTo(x, y);
-    else continuityCtx.lineTo(x, y);
+  rows.forEach((row, index) => {
+    if (index === 0) continuityCtx.moveTo(x(row), y(row));
+    else continuityCtx.lineTo(x(row), y(row));
   });
   continuityCtx.stroke();
-
-  data.forEach((value, index) => {
-    const x = padding + (innerWidth / (data.length - 1)) * index;
-    const y = height - padding - (value / 100) * innerHeight;
-    continuityCtx.fillStyle = index === data.length - 1 ? colors.amber : colors.cyan;
+  continuityCtx.textAlign = "center";
+  continuityCtx.font = "600 12px system-ui";
+  rows.forEach(row => {
+    continuityCtx.fillStyle = row.days === state.horizon ? colors.safe : colors.text;
+    continuityCtx.fillText(row.label, x(row), height - 9);
+    continuityCtx.fillText(`${row.continuity}%`, x(row), y(row) - 10);
     continuityCtx.beginPath();
-    continuityCtx.arc(x, y, 4.8, 0, Math.PI * 2);
+    continuityCtx.arc(x(row), y(row), 4, 0, Math.PI * 2);
     continuityCtx.fill();
   });
   continuityCtx.restore();
@@ -1000,6 +1058,8 @@ function drawContinuity() {
 
 /** Applies a decoded scenario to live state and redraws everything. */
 function applyScenario(scenario) {
+  closeOverlays();
+  state.evidenceLog = [];
   state.rehearsalStep = 0;
   state.mission = scenario.mission;
   state.lens = scenario.lens;
@@ -1064,6 +1124,7 @@ function profilePayload() {
     horizon: state.horizon,
     pressure: { ...state.pressure },
     controls: { ...state.controls },
+    evidenceLog: state.evidenceLog,
     savedAt: new Date().toISOString()
   };
 }
@@ -1074,6 +1135,7 @@ function applyProfile(profile) {
   state.horizon = profile.horizon;
   state.pressure = { ...profile.pressure };
   state.controls = { ...profile.controls };
+  state.evidenceLog = profile.evidenceLog ?? [];
   state.rehearsalStep = 0;
 }
 
@@ -1322,6 +1384,8 @@ async function captureSnapshot() {
     id: `snap-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     name,
     capturedAt: new Date().toISOString(),
+    evidenceLog: state.evidenceLog.filter(row => row.mission === state.mission),
+    modelVersion: STUDIO_MODEL,
     mission: state.mission,
     missionTitle: mission().title,
     code: mission().code,
@@ -1417,6 +1481,12 @@ function formatDelta(value, suffix = "") {
   return `${sign}${value}${suffix}`;
 }
 
+function snapshotEvidence(snap) {
+  if (!snap.mission || snap.modelVersion !== STUDIO_MODEL) return "Unknown";
+  const captured = { ...snap, evaluatedOn: snap.capturedAt.slice(0, 10) };
+  return String(scoreEvidenceReady(captured, missions[snap.mission]));
+}
+
 function renderCompareResults() {
   const a = snapshots.find((s) => s.id === els.compareSelectA.value);
   const b = snapshots.find((s) => s.id === els.compareSelectB.value);
@@ -1478,6 +1548,12 @@ function renderCompareResults() {
           <td>${num(a.coverage)}%</td>
           <td>${num(b.coverage)}%</td>
           <td class="${deltaClass(dCoverage)}">${formatDelta(dCoverage, " pts")}</td>
+        </tr>
+        <tr>
+          <td>Current evidence at capture</td>
+          <td>${snapshotEvidence(a)}</td>
+          <td>${snapshotEvidence(b)}</td>
+          <td>—</td>
         </tr>
         <tr>
           <td>Agent authority</td>
@@ -1595,6 +1671,10 @@ function buildPacketPayload(generatedAt = new Date().toISOString()) {
   return {
     project: "Aegis Horizon",
     mode: "resilience-twin-studio",
+    modelVersion: STUDIO_MODEL,
+    evaluatedOn: state.evaluatedOn,
+    projections: projections(),
+    evidenceReview: evidenceLedger(state, active),
     mission: active.title,
     code: active.code,
     sector: active.sector,
@@ -1715,7 +1795,6 @@ async function preparePrintReport({ computeDigest }) {
   const rows = buildPolicyRows(score);
   const coverageList = techniqueCoverage(rows);
   const loadDelay = Math.max(0, Math.round((decisionLoad() - 20) / 6));
-  const ready = evidenceReady();
 
   // Reuse an exported digest only for the exact payload it covered.
   const payload = buildPacketPayload(lastExportedPacket?.generatedAt);
@@ -1724,6 +1803,9 @@ async function preparePrintReport({ computeDigest }) {
 
   els.printMissionTitle.textContent = active.title;
   els.printMissionMeta.textContent = `${active.code} · ${active.sector} · ${lens().label} lens · ${horizon().label} horizon · Profile: ${state.activeProfileName}`;
+  document.querySelector("#printProjection").textContent =
+    `${payload.modelVersion} · Evaluated ${payload.evaluatedOn} UTC · Integrity / continuity by horizon ` +
+    payload.projections.map(row => `${row.label} ${row.integrity}% / ${row.continuity}%`).join(" · ");
   els.printIntegrity.textContent = `${score}%`;
   els.printContinuity.textContent = `${continuity}%`;
   els.printSafeguards.textContent = `${cover}%`;
@@ -1767,10 +1849,11 @@ async function preparePrintReport({ computeDigest }) {
     })
     .join("");
 
-  els.printEvidenceList.innerHTML = active.evidence
-    .map((item, index) => {
-      const mark = index < ready ? "☑" : "☐";
-      return `<li>${mark} ${escapeHtml(item)}</li>`;
+  els.printEvidenceList.innerHTML = payload.evidenceReview
+    .map(({ claim, status, history }) => {
+      const last = history.at(-1);
+      const detail = last?.source ? ` · ${last.source} · ${last.owner} · ${last.reviewer} · ${last.scope} · ${last.observedOn} to ${last.expiresOn} · ${last.reason}` : "";
+      return `<li>${escapeHtml(claim)} — ${status}${escapeHtml(detail)}</li>`;
     })
     .join("");
 
@@ -1914,7 +1997,7 @@ function renderCsfPanel() {
   }).join("");
   els.csfPanel.innerHTML = `
     <div class="csf-head">
-      <span>NIST CSF 2.0</span>
+      <span>NIST CSF 2.0 · Exercise scores</span>
       <strong>Index ${num(index)}</strong>
     </div>
     <div class="csf-body">
@@ -1943,13 +2026,13 @@ function renderPlaybook() {
 }
 
 function renderHorizonStrip() {
-  const rows = horizonStrip(state, mission(), lens(), horizonProfiles, controlWeights);
+  const rows = projections();
   els.horizonStrip.innerHTML = rows
     .map((row) => {
       return `
-        <div>
+        <div aria-current="${row.days === state.horizon}">
           <span>${escapeHtml(row.label)}</span>
-          <strong>${row.integrity}</strong>
+          <strong>${row.integrity}%</strong>
         </div>
       `;
     })
@@ -1957,13 +2040,13 @@ function renderHorizonStrip() {
   const drop = horizonDrop(state, mission(), lens(), horizonProfiles, controlWeights);
   if (els.horizonDrop) {
     els.horizonDrop.textContent = drop
-      ? `30d ${drop.at30} → 180d ${drop.at180} · drop ${drop.drop}`
+      ? `Integrity falls ${drop.drop} points from 30 to 180 days.`
       : "";
   }
   const continuity = continuityDrop(state, mission(), lens(), horizonProfiles, controlWeights);
   if (els.continuityDrop) {
     els.continuityDrop.textContent = continuity
-      ? `continuity 30d ${continuity.at30} → 180d ${continuity.at180} · drop ${continuity.drop}`
+      ? `Continuity falls ${continuity.drop} points over the same period.`
       : "";
   }
 }
@@ -2049,7 +2132,15 @@ function renderPlanResults() {
       <td class="${deltaClass(delta)}">${formatDelta(delta)} pts</td>
     </tr>`;
   }).join("");
-  els.applyPlan.disabled = Object.keys(controls).every((key) => controls[key] === live.controls[key]);
+  const currentCsf = csfFunctions(live, ...model);
+  const targetCsf = csfFunctions(planned, ...model);
+  document.getElementById("planCsf").innerHTML = CSF_KEYS.map(key => {
+    const change = targetCsf[key] - currentCsf[key];
+    return `<tr><th scope="row">${escapeHtml(CSF_LABELS[key])}</th>
+      <td>${currentCsf[key]}</td><td>${targetCsf[key]}</td>
+      <td class="${deltaClass(change)}">${formatDelta(change)} pts</td></tr>`;
+  }).join("");
+  planner.refresh(controls, [live, ...model]);
 }
 
 function safeguardLabels() {
@@ -2063,6 +2154,7 @@ function renderGapsTable() {
   const best = bestFlip(...scoreArgs());
   const worst = worstFlip(...scoreArgs());
   const labels = safeguardLabels();
+  planner.initialize(labels, mission());
   els.planContext.textContent = `${mission().title} · ${lens().label} · ${horizon().label}`;
   els.gapsTable.innerHTML = flips.map((flip) => {
     const key = escapeHtml(flip.key);
@@ -2082,6 +2174,8 @@ function renderGapsTable() {
 }
 
 function applySafeguardPlan() {
+  renderPlanResults();
+  if (els.applyPlan.disabled) return;
   state.controls = plannedSafeguards();
   closeGapsModal();
   updateControlsFromState();
@@ -2263,6 +2357,16 @@ function bindEvents() {
     });
   });
 
+  els.evidenceList.addEventListener("click", event => {
+    const button = event.target.closest("[data-review]");
+    if (button) openEvidenceReview(Number(button.dataset.review));
+  });
+  els.proofForm.addEventListener("submit", recordEvidenceReview);
+  document.querySelector("#closeProof").addEventListener("click", () => closeOverlay(els.proofModal));
+  els.proofModal.addEventListener("click", event => {
+    if (event.target === els.proofModal) closeOverlay(els.proofModal);
+  });
+  planner.bind(renderPlanResults);
   els.rehearseButton.addEventListener("click", startRehearsal);
   els.nextBeatButton.addEventListener("click", nextRehearsalBeat);
   els.resetRehearsalButton.addEventListener("click", resetRehearsal);
