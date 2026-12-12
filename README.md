@@ -35,7 +35,7 @@ All included cases are synthetic. The estimates describe failed requests if a sp
 
 - **Local review** works offline after the page loads. Use **Export scenario JSON** to keep work in progress. Signed decisions and their outcomes stay in this browser until exported, shared or deleted. The redacted summary omits names, service details and free text. Review the remaining measurements before sharing.
 - **Team reviews** requires a separately configured [managed service](managed/README.md) and an authenticating proxy. Connecting, sharing a selected summary, previewing a catalog or Prometheus aggregate, and requesting a constrained draft are explicit actions. The static app works without this service. See [data flow and retention](docs/data-flow.md).
-- **Signing** requires WebCrypto on localhost or HTTPS. New device keys use non-extractable private keys. The browser normally persists them in IndexedDB. WebKit 26.5 uses a session key for first-time signing because that engine can stall on the storage write. If persistence is unavailable, keep your signed downloads and verify the fingerprint again after a reload. Device signatures bind content to a key. Establish reviewer identity and the credibility of evidence independently.
+- **Signing** requires WebCrypto on localhost or HTTPS. New device keys use non-extractable private keys. The browser normally persists them in IndexedDB. On macOS, WebKit 26.5 and 27.2 use a session key for first-time signing because those versions can stall on the storage write. Existing device keys are reused. A legacy key in local storage is retained until migration succeeds. If persistence is unavailable, keep your signed downloads and verify the fingerprint again after a reload. Device signatures bind content to a key. Establish reviewer identity and the credibility of evidence independently.
 
 ## Explore the twin studio
 
@@ -96,6 +96,8 @@ For the browser regression suite, run the following from the repository root.
 npm ci
 npx playwright install chromium
 npm run test:browser
+npx playwright install firefox webkit
+npm run test:engines
 ```
 
 Run the managed tests in an isolated environment after installing the browser tooling. The tests use an ephemeral local database, a simulated identity proxy and provider fixtures. No provider accounts are needed.

@@ -1606,10 +1606,10 @@ function openCompareModal() {
 /** The control that opened the current dialog, so focus can go back to it. */
 let overlayReturnFocus = null;
 
-function openOverlay(element, initialFocus) {
+function openOverlay(element, initialFocus, trigger) {
   // Remember where focus came from before the dialog steals it. closeOverlays()
   // runs first in several callers, so only record a target outside any dialog.
-  const active = document.activeElement;
+  const active = trigger ?? document.activeElement;
   if (active instanceof HTMLElement && !active.closest(".modal-panel, .overlay")) {
     overlayReturnFocus = active;
   }
@@ -1623,7 +1623,8 @@ function closeOverlay(element) {
   element.hidden = true;
   // Only reclaim focus if it was inside the dialog we just hid — otherwise the
   // user has already moved on and we would yank them back.
-  if (active instanceof HTMLElement && element.contains(active)) {
+  // WebKit can move focus to the body when a pointer activates a dialog button.
+  if (active === document.body || (active instanceof HTMLElement && element.contains(active))) {
     if (overlayReturnFocus?.isConnected) overlayReturnFocus.focus();
     else active.blur();
   }
@@ -2186,7 +2187,7 @@ function applySafeguardPlan() {
 function openGapsModal() {
   closeOverlays();
   renderGapsTable();
-  openOverlay(els.gapsModal, els.closeGapsModal);
+  openOverlay(els.gapsModal, els.closeGapsModal, els.gapsButton);
 }
 
 function missionOptionMarkup() {

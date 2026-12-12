@@ -6,7 +6,8 @@
   "scripts": {
     "start": "python3 tools/serve.py",
     "test": "node tools/validate.mjs && node --test tools/*.test.mjs",
-    "test:browser": "playwright test"
+    "test:browser": "playwright test",
+    "test:engines": "playwright test --config=playwright.engines.config.mjs"
   },
   "keywords": [
     "cybersecurity",

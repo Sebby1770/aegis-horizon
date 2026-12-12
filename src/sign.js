@@ -221,12 +221,13 @@ async function restrictKeys(stored) {
   return { publicKey: stored.publicKey, privateKey };
 }
 
-// WebKit 26.5 can block the entire browsing context during the synchronous
+// WebKit 26.5 and 27.2 on macOS can block the entire browsing context during the synchronous
 // serialization of a CryptoKey, including in a worker. Reuse existing keys, but
 // skip new writes there. A timeout handles asynchronous storage failures.
 function canPersistKey() {
   const agent = globalThis.navigator?.userAgent ?? "";
-  return !(/AppleWebKit/.test(agent) && /Version\/26\.5(?:[. ]|$)/.test(agent) && /Safari\//.test(agent));
+  return !(/Macintosh/.test(agent) && /AppleWebKit/.test(agent) &&
+    /Version\/(?:26\.5|27\.2)(?:[. ]|$)/.test(agent) && /Safari\//.test(agent));
 }
 
 async function loadOrCreateDeviceKeys() {

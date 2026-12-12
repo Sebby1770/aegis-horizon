@@ -180,7 +180,7 @@ test("a stalled device store falls back to a verifiable key and warns the review
   expect(await page.evaluate(() => localStorage.getItem("aegis-horizon-device-jwk-v1"))).toBeNull();
 });
 
-test("migrates an older device key without changing its signing identity", async ({ page }) => {
+test("preserves the device identity and only removes a legacy key after successful migration", async ({ page }) => {
   await start(page);
   const x = await page.evaluate(async () => {
     const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
@@ -191,7 +191,13 @@ test("migrates an older device key without changing its signing identity", async
   });
   await sign(page);
   expect((await download(page, "Signed JSON")).publicKey.x).toBe(x);
-  expect(await page.evaluate(() => localStorage.getItem("aegis-horizon-device-jwk-v1"))).toBeNull();
+  const legacyRetained = await page.evaluate(() => localStorage.getItem("aegis-horizon-device-jwk-v1") !== null);
+  if (await page.evaluate(() => /Macintosh.*Version\/(26\.5|27\.2).*Safari/.test(navigator.userAgent))) {
+    await expect(page.locator("#selected")).toContainText("could not finish migrating");
+    expect(legacyRetained).toBe(true);
+  } else {
+    expect(legacyRetained).toBe(false);
+  }
   await page.reload();
   const key = await page.evaluate(async () => {
     const { ensureDeviceKeys, exportPublicJwk } = await import("/src/sign.js");
@@ -203,7 +209,7 @@ test("migrates an older device key without changing its signing identity", async
 
 test("WebKit 26.5 compatibility mode skips the blocking key serialization path", async ({ page }) => {
   await page.addInitScript(() => {
-    Object.defineProperty(navigator, "userAgent", { value: "AppleWebKit/605.1.15 Version/26.5 Safari/605.1.15" });
+    Object.defineProperty(navigator, "userAgent", { value: "Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15 Version/26.5 Safari/605.1.15" });
     window.keyWrites = 0;
     const put = IDBObjectStore.prototype.put;
     IDBObjectStore.prototype.put = function (...args) {
