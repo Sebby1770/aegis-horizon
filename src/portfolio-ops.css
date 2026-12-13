@@ -1,0 +1,56 @@
+.ops-lanes {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 18px;
+}
+.ops-lanes button {
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  font-size: .85rem;
+}
+.ops-lanes strong { font-size: 1.55rem; line-height: 1.2; letter-spacing: -.035em; }
+.ops-lanes button[aria-pressed=false] { background: var(--bg); border-color: var(--rule); color: var(--muted); }
+.ops-lanes button[aria-pressed=false]:hover { border-color: var(--cyan); }
+.ops-lanes button[aria-pressed=false] strong { color: var(--ink); }
+.ops-list { list-style: none; margin: 12px 0 0; padding: 0; }
+.ops-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) 1.1fr auto;
+  gap: 18px;
+  align-items: start;
+  border-top: 1px solid var(--rule);
+  padding-block: 14px;
+  overflow-wrap: anywhere;
+  font-size: .91rem;
+}
+.ops-list small, .ops-list time { display: block; margin-top: 3px; font-size: .85rem; }
+.ops-list time { color: var(--muted); }
+.ops-list p { margin-top: 3px; }
+.ops-list details { font-size: .85rem; margin-top: 5px; }
+.ops-list li > button { align-self: center; font-size: .85rem; }
+.ops-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 14px;
+  align-items: end;
+  margin-block: 16px 10px;
+}
+#historyCount { padding-block: 10px; }
+@media (max-width: 960px) {
+  .ops-lanes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ops-list li { grid-template-columns: minmax(0, 1fr) minmax(0, 1.75fr); gap: 12px; }
+  .ops-list li > button { justify-self: start; }
+}
+@media (max-width: 630px) {
+  .ops-lanes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ops-lanes button { display: flex; align-items: center; gap: 9px; padding: 8px 10px; }
+  .ops-lanes strong { font-size: 1.3rem; }
+  .ops-list li { grid-template-columns: minmax(0, 1fr) auto; }
+  .ops-list li > div:nth-child(-n+2) { grid-column: 1 / -1; }
+  .ops-search { grid-template-columns: minmax(0, 1fr); gap: 9px; }
+  #historyCount { padding: 0; }
+}

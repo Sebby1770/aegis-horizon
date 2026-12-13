@@ -104,6 +104,20 @@ button {
   white-space: nowrap;
 }
 
+.section-nav .demo-link {
+  color: var(--cyan);
+  white-space: nowrap;
+  border: 1px solid var(--line);
+}
+.section-nav .demo-link span { margin-right: 3px; }
+@media (max-width: 1200px) {
+  .section-nav a { padding-inline: 7px; }
+  .section-nav .demo-link span { display: none; }
+}
+@media (min-width: 1051px) and (max-width: 1150px) {
+  .topbar { gap: 10px; }
+  .section-nav a { font-size: .78rem; }
+}
 .section-nav a:hover {
   background: var(--surface-2);
   color: var(--text);
@@ -1715,6 +1729,9 @@ h2 {
   .topbar { flex-wrap: wrap; row-gap: 2px; padding-top: 8px; }
   .section-nav { order: 1; width: 100%; margin: 0; }
   .section-nav a { flex: 1 1 auto; padding: 10px 0; text-align: center; font-size: 0.76rem; }
+  .section-nav { flex-wrap: wrap; }
+  .section-nav :is(.release-link, .demo-link) { flex-basis: 45%; padding: 7px 0; }
+  :where(#overview, #mission-controls, #twin, #posture, #briefing) { scroll-margin-top: 148px; }
   .brand { margin-right: auto; gap: 8px; }
   .brand img { width: 30px; height: 30px; }
   .brand strong { font-size: 1rem; }

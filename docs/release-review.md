@@ -1,5 +1,13 @@
 # Release review field guide
 
+## Run a meeting without a server
+
+Download [the portable exercise](../examples/aegis-horizon.html) and open the saved HTML file in a browser. The first screen is the shared-session decision. Use the arrows or the numbered chapters to navigate. **Escape** or **Exit** returns to the exercise and discards any preview. **Apply to review** carries the selected plan back to the chart. Reloading starts a fresh session.
+
+The exercise selector can introduce unknown overlap, expired evidence or an exhausted budget. Each uses the same evaluator as the full workspace. No imported data, saved plans, signing keys or managed connections travel with this demo. A [29-second recording](../examples/briefing.mp4) shows the flow.
+
+In the full workspace, **Present** starts from the active review. Changing the plan preserves real observation scope. Synthetic fixtures can model different modes with their original expiry dates. The **Handoff** chapter can download a script-free HTML snapshot for reading or printing. It omits observation text, digests and source paths. The opt-in name field includes the service, build, environment and owners. The snapshot is unsigned and will age. Use a verified review record for a decision.
+
 ## A five-minute rehearsal
 
 Load [Release review](http://127.0.0.1:4173/review.html) using `npm start` from the repository root. The exercise works with the network disconnected once the page loads. Keep a copy of the [brief](../examples/release-brief.pdf), [signed packet](../examples/signed-review.json) and [recording](../examples/walkthrough.mp4) for an offline meeting. The sample packet and PDF use a fixed exercise date of 6 December 2026 UTC. **Reset demo** creates a fresh synthetic scenario without erasing saved decisions.
@@ -8,13 +16,29 @@ Load [Release review](http://127.0.0.1:4173/review.html) using `npm start` from 
 | --- | --- | --- |
 | 0:00 | Choose **Isolated** and ask whether the team would release to 5% of traffic. | The 15,000 modeled failures fit a 45,000 limit. A release owner still needs to decide. |
 | 0:30 | Open **Release options**. | Full exposure reaches 300,000. Deferral avoids the change during the modeled window. |
-| 1:10 | Choose **Shared**. Open **Inspect dependency paths**. | Session sharing puts another 35% of traffic at risk. Ask which observation supports that assumption. |
+| 1:10 | Choose **Shared**. Open **Traffic exposure → Inspect dependency paths**. | Session sharing puts another 35% of traffic at risk. Ask which observation supports that assumption. |
 | 2:00 | Change **Time to restore** to 30 minutes. Open **How is this calculated?** | Affordable exposure falls from 15% to 7.5%. |
 | 2:50 | Restore 15 minutes, choose **Isolated**, then **Expire proof**. | Impact stays at 15,000. Eligibility changes to a hold. **Load rehearsal** creates fresh evidence only in exercises. |
 | 3:45 | Enter a reviewer and a next action, sign, and download **Signed JSON**. | In a fresh browser, use **Portfolio → Verify & replay**. Edit a copy of the JSON and verify that it fails. |
 | 4:35 | Return to the decision and print the brief. | Ask the owner what test would justify reversing it and when the team should meet again. |
 
 The sample key fingerprint is `4c91266ec99088cd4fd434b6d8a433cbe9394b001fee45abc1c71d8cd564a566`. The sample uses a disposable exercise key. For a real review, confirm the key independently with the reviewer. A valid signature can also cover a mistaken assumption.
+
+## Challenge a working plan
+
+Use **Recovery** to compare the selected rollout with a reference option. The chart shows failed requests for a conditional fault. A shaded band represents the range of possible outcomes when cohort overlap is unknown. The upper bound drives the recommendation. Use **Test budget limit** to try the longest representable restore time within the allocation. For shared sessions, 5.625 minutes fits exactly, but a 15-minute rehearsal cannot substantiate that assumption. A shorter rehearsal is still required.
+
+**Undo** and **Redo** retain up to 40 working edits in memory. Use Ctrl or Cmd + Z, and add Shift to redo. Each drag counts as one edit. Switching service, build, environment or data type, changing connector status, opening a revision, loading a pin or resetting the exercise starts a new history.
+
+**Compare scenarios** accepts up to six named pins. Choose **Pin comparison** before changing inputs. Expand the comparison to inspect individual values and evidence dates. The impact difference is only shown for matching service, build, environment and data type. A plan can lose eligibility while pinned. Renaming or loading it never extends the evidence lifetime. **Load** replaces unpinned edits and starts an independent working review.
+
+Saving a pin on this browser is optional. The exported JSON contains full inputs, source references, names and observations. Keep the file private. A comparison file is unsigned. The importer validates its schema, names, model, timestamps and size, then evaluates the inputs again. File contents never become a signed decision through import.
+
+## Run the action queue
+
+Open **Portfolio** to see current decisions. Scope applies to the queue, shared dependencies and history. Queue filters can overlap. An overdue hold with a missing rehearsal appears in multiple counts. Upcoming means due within the next 24 hours. **Lost eligibility** means a previously eligible or approved plan no longer passes when checked against its original policy. A review due now is overdue.
+
+A newer signed revision replaces its linked parent only within the same signing key, service, environment and data type. Concurrent branches remain visible. Future-dated records remain in history and enter the queue when their evaluation time arrives. Search history for a reviewer, build, owner, dependency or record ID. **Export actions CSV** includes the entire active queue filter, including rows beyond the first five. The history search is separate. The file includes names and next actions.
 
 ## Model contract
 

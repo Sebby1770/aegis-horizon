@@ -8,6 +8,15 @@ const requiredFiles = [
   "review.html",
   "src/review.js",
   "src/review.css",
+  "src/demo.js",
+  "src/briefing.js",
+  "src/briefing.css",
+  "src/portfolio-ops.js",
+  "src/portfolio-ops.css",
+  "src/recovery-curve.js",
+  "src/recovery-curve.css",
+  "src/scenario-workbench.js",
+  "src/scenario-workbench.css",
   "src/review-journal.js",
   "src/review-records.js",
   "src/review-view.js",
@@ -128,7 +137,9 @@ async function main() {
   await assert(!/https?:\/\//.test(byPath["index.html"]), "index.html should not depend on remote assets");
 
   await assert(byPath["index.html"].includes("review.html"), "studio must link to release reviews");
-  for (const path of ["src/review.js", "src/review.css", "managed/client.css"]) {
+  await assert(byPath["index.html"].includes("./review.html#brief"), "studio must link to the executive demo");
+  for (const path of ["src/review.js", "src/review.css", "managed/client.css",
+    "src/briefing.css", "src/recovery-curve.css", "src/portfolio-ops.css", "src/scenario-workbench.css"]) {
     await assert(byPath["review.html"].includes(path), "missing release asset " + path);
   }
   // Named profiles + portfolio import/export controls

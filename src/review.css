@@ -219,3 +219,24 @@ footer { border-top: 1px solid var(--rule); margin-top: 42px; padding: 22px 0 34
   #paper td, #paper th { display: table-cell; padding: 4pt 0; }
   #paper td::before { content: none; }
 }
+#present { display: inline-flex; align-items: center; justify-content: center; gap: 7px; color: var(--mint); border-color: #3e7a70; background: #122c2c; }
+#present:hover { border-color: var(--mint); }
+.plot-switch { margin-bottom: 17px; }
+.plot-switch [role=group], .review-controls [role=group] { display: flex; gap: 3px; }
+.plot-switch button, .review-controls [role=group] button { font-size: .83rem; padding: 6px 10px; }
+.plot-switch button:not([aria-pressed=true]) { background: transparent; border-color: transparent; }
+.plot-switch button:hover { color: var(--cyan); }
+.review-controls { margin-top: 12px; }
+.review-controls .link { font-size: .87rem; }
+.review-controls [role=group] button { padding: 5px 8px; }
+.map #exposure { margin-inline: 0; }
+#exposure > :not(.plot) { margin-inline: 24px; }
+@media (max-width: 960px) {
+  #exposure > :not(.plot) { margin-inline: 18px; }
+}
+@media (max-width: 520px) {
+  .actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .subnav { display: grid; grid-template-columns: 1fr 1fr; }
+  .plot-switch { gap: 10px; }
+  .plot-switch button { padding-inline: 7px; }
+}

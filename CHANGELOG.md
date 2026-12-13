@@ -1,5 +1,14 @@
 # Changelog
 
+## [3.1.0] — 2026-12-14
+
+- Open four synthetic exercises from one portable HTML file. The build checks the file against the source modules on every test run.
+- Present the current release in four chapters. Preview alternatives, apply one explicitly or download a standalone, unsigned briefing with names omitted by default.
+- Explore recovery time against the exact release limit, including uncertain exposure. Undo or redo edits within a review.
+- Pin up to six plans, compare changes in inputs and evidence, and recheck each plan as observations expire. Retaining a plan on this browser is opt-in.
+- Prioritize signed decisions by deadline and eligibility, search history, flag parallel revisions and export filtered actions as CSV.
+- Preserve the 3.0.0 evaluator and signed packet format for reproducible replay.
+
 ## [3.0.0] — 2026-12-12
 
 - Model Global Sign-in releases, compare rollout options, test assumptions against an error budget and inspect scoped rehearsal evidence.

@@ -2,6 +2,7 @@ import {
   canonicalJson, canonicalJsonBytes, ensureDeviceKeys, exportPublicJwk,
   PACKET_ALG, sha256Hex, signPacket, verifyPacket, webCryptoAvailable
 } from "./sign.js";
+import { portfolioSnapshot } from "./portfolio-ops.js";
 import { evaluateScenario, MODEL_VERSION, previewImport, timestamp } from "./release-model.js";
 
 const SCHEMA = "aegis-horizon/review/1";
@@ -119,27 +120,21 @@ export async function readJournal(storage) {
 }
 
 export function byDependency(records, asOf) {
+  return dependencyGroups(portfolioSnapshot(records, asOf).actions);
+}
+
+export function dependencyGroups(actions) {
   const groups = new Map();
-  // A self-signed import must never retire a record belonging to another key.
-  const byId = new Map(records.map(r => [r.body.id, r]));
-  const superseded = new Set();
-  for (const { body, publicKey } of records) {
-    const parent = byId.get(body.parent);
-    if (parent && parent.publicKey.x === publicKey.x && parent.publicKey.y === publicKey.y &&
-        parent.body.scenario.synthetic === body.scenario.synthetic &&
-        Date.parse(parent.body.assessment.asOf) < Date.parse(body.assessment.asOf)) superseded.add(body.parent);
-  }
-  for (const { body: { id, scenario, decision, assessment } } of records) {
-    if (superseded.has(id)) continue;
+  for (const { record: { body }, hold, overdue, gaps } of actions) {
+    const { id, scenario, decision, assessment } = body;
     const name = decision.dependency;
     const group = groups.get(name) ?? { name, owners: new Set(), services: new Set(), total: 0, holds: 0, overdue: 0, stale: 0, overlap: new Set(), isolation: [] };
     group.owners.add(scenario.owner);
     group.services.add(scenario.service);
     group.total++;
-    if (decision.disposition === "Hold") group.holds++;
-    if (Date.parse(decision.reviewAt) <= Date.parse(asOf)) group.overdue++;
-    const claims = evaluateScenario(scenario, asOf).evidence.filter(row => row.status === "current");
-    if (new Set(claims.map(row => row.claim)).size < 2) group.stale++;
+    if (hold) group.holds++;
+    if (overdue) group.overdue++;
+    if (gaps.length) group.stale++;
     if (scenario.mode === "shared") {
       group.overlap.add(scenario.overlapPct);
       if (decision.disposition === "Hold" && assessment.impact > assessment.cap) {

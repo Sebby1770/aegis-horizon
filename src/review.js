@@ -1,3 +1,6 @@
+import { createBriefing } from "./briefing.js";
+import { createRecoveryCurve } from "./recovery-curve.js";
+import { createWorkbench } from "./scenario-workbench.js";
 import { bindPlanning } from "./pilot-planning.js";
 import { bindHistorical } from "./historical.js";
 import { createScenario, evaluateScenario, policyPack, previewImport, withMode, withRehearsal } from "./release-model.js";
@@ -23,7 +26,8 @@ function switchWorkspace() {
   }
   if (selected === "review") {
     drawExposure(scenario, result);
-    if (!["choices", "invest", "proof"].includes(hash)) window.scrollTo(0, 0);
+    if (!["workbench", "choices", "invest", "proof"].includes(hash)) window.scrollTo(0, 0);
+    if (hash === "brief") briefing.open();
   } else {
     window.scrollTo(0, 0);
     refreshJournal();
@@ -31,13 +35,39 @@ function switchWorkspace() {
 }
 
 function chooseMode(mode) {
+  if (mode === scenario.mode) return;
   const next = withMode(scenario, mode);
   const { issues } = evaluateScenario(next, now());
   if (issues.length) return notify(issues.join(" "));
   setScenario(next);
 }
 
+// Scenarios are replaced on edit. History never crosses release or revision boundaries.
+const past = [], future = [];
+let gesture;
+for (const id of ["duration", "curve"]) {
+  $(id).addEventListener("pointerdown", event => {
+    if (event.button === 0 && event.isPrimary) gesture = { pointer: event.pointerId, captured: false };
+  }, true);
+}
+for (const type of ["pointerup", "pointercancel"]) {
+  window.addEventListener(type, event => {
+    if (event.pointerId === gesture?.pointer) gesture = null;
+  }, true);
+}
+
 function setScenario(next, original = false) {
+  if (original || next.connectorError !== scenario.connectorError) {
+    past.length = future.length = 0;
+    gesture = null;
+  } else {
+    if (!gesture?.captured) {
+      past.push(scenario);
+      if (past.length > 40) past.shift();
+      if (gesture) gesture.captured = true;
+    }
+    future.length = 0;
+  }
   scenario = next;
   if (original) {
     baseline = next;
@@ -45,6 +75,34 @@ function setScenario(next, original = false) {
   }
   render();
 }
+
+function moveEdit(from, to) {
+  if (!from.length) return;
+  gesture = null;
+  to.push(scenario);
+  scenario = from.pop();
+  render();
+}
+$("undo").onclick = () => moveEdit(past, future);
+$("redo").onclick = () => moveEdit(future, past);
+window.addEventListener("keydown", event => {
+  if (event.defaultPrevented || event.altKey || !(event.ctrlKey || event.metaKey) ||
+      event.key.toLowerCase() !== "z" || $("review").hidden || document.querySelector("dialog[open]") ||
+      event.target.closest?.("input:not([type=range]), textarea, select, [contenteditable]")) return;
+  event.preventDefault();
+  $(event.shiftKey ? "redo" : "undo").click();
+});
+
+function selectChart(recovery) {
+  $("showCurve").setAttribute("aria-pressed", String(recovery));
+  $("showExposure").setAttribute("aria-pressed", String(!recovery));
+  $("curve").hidden = !recovery;
+  $("exposure").hidden = recovery;
+  if (recovery) curve.render(scenario, result);
+  else drawExposure(scenario, result);
+}
+$("showCurve").onclick = () => selectChart(true);
+$("showExposure").onclick = () => selectChart(false);
 
 function renderImpact() {
   const a = result;
@@ -222,7 +280,11 @@ function resolveConflict(conflicts) {
 
 function render() {
   result = evaluateScenario(scenario, now());
-  $("math").disabled = $("record").disabled = result.impact === null;
+  $("undo").disabled = !past.length;
+  $("redo").disabled = !future.length;
+  curve.render(scenario, result);
+  workbench.render(scenario, result);
+  $("present").disabled = $("math").disabled = $("record").disabled = result.impact === null;
   if (result.impact === null) {
     $("headline").textContent = verdicts.hold;
     $("reason").textContent = result.issues.join(" ");
@@ -316,8 +378,14 @@ $("inputs").onsubmit = event => {
     return;
   }
   $("inputDialog").close();
-  setScenario(preview.scenario);
+  applyInputs(preview.scenario);
 };
+
+function applyInputs(next) {
+  const sameRelease = ["service", "build", "environment", "synthetic"].every(key => next[key] === scenario[key]);
+  if (!sameRelease) unlinkRevision();
+  setScenario(next, !sameRelease);
+}
 
 function stageImport(data) {
   if (!$("importDialog").open) $("importDialog").showModal();
@@ -361,9 +429,7 @@ $("importDialog").onclose = () => {
 };
 $("applyImport").onclick = () => {
   if (!pendingInput) return;
-  const sameRelease = ["service", "build", "environment", "synthetic"].every(key => pendingInput[key] === scenario[key]);
-  if (!sameRelease) unlinkRevision();
-  setScenario(pendingInput, !sameRelease);
+  applyInputs(pendingInput);
   $("importDialog").close();
   location.hash = "review";
   window.scrollTo(0, 0);
@@ -380,7 +446,10 @@ $("viewEvidence").onclick = () => {
 };
 $("edit").onclick = editInputs;
 $("math").onclick = showMath;
-$("duration").oninput = event => setScenario({ ...scenario, recoveryMin: +event.target.valueAsNumber.toFixed(6) });
+function changeRecovery(recoveryMin) {
+  if (recoveryMin !== scenario.recoveryMin) setScenario({ ...scenario, recoveryMin });
+}
+$("duration").oninput = event => changeRecovery(+event.target.valueAsNumber.toFixed(6));
 $("capacity").onchange = event => {
   const capacityDays = event.target.valueAsNumber;
   const candidate = { ...scenario, capacityDays };
@@ -407,11 +476,27 @@ bindManagedReviews($("managedReview"), () => managedSummary(selectedRecord()), s
   if (!scenario.synthetic) setScenario({ ...scenario, connectorError: true });
   notify(message);
 });
+const workbench = createWorkbench($("workbench"), {
+  getScenario: () => scenario,
+  applyScenario(next) {
+    unlinkRevision();
+    setScenario(next, true);
+    location.hash = "review";
+    window.scrollTo(0, 0);
+  },
+  notify
+});
+const curve = createRecoveryCurve($("curve"), changeRecovery);
+const briefing = createBriefing(() => scenario, next => setScenario(next));
+$("briefDialog").addEventListener("close", checkFreshness);
+$("present").onclick = () => briefing.open();
 render();
 switchWorkspace();
 window.addEventListener("hashchange", switchWorkspace);
 new ResizeObserver(() => drawExposure(scenario, result)).observe($("path"));
 function checkFreshness() {
+  workbench.refresh();
+  briefing.refresh();
   const next = evaluateScenario(scenario, now());
   if (next.status !== result.status || next.reasons.join() !== result.reasons.join() ||
       next.evidence.some((row, i) => row.status !== result.evidence[i]?.status)) render();

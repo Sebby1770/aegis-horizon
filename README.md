@@ -1,16 +1,31 @@
-# Aegis Horizon 3.0
+# Aegis Horizon 3.1
 
 **Would you approve a 5% rollout if a shared session service exposed 40% of traffic?**
 
-Aegis Horizon helps a release owner answer that question, challenge a recovery assumption and sign a decision that another reviewer can reproduce. The browser runs the calculations locally. The optional team service handles shared summaries and read-only integrations.
+In the Global Sign-in exercise, the same fault leads to **120,000 modeled failed requests** with shared sessions and **15,000** with isolation. The release limit is 45,000. Can the team prove isolation works, or restore service fast enough to stay within budget?
 
-[Watch the 26-second walkthrough](examples/walkthrough.mp4) · [Read the one-page brief](examples/release-brief.pdf) · [Download a signed review](examples/signed-review.json) · [Run the rehearsal](docs/release-review.md)
+[**Try the offline demo**](examples/aegis-horizon.html) · [Watch the 29-second briefing](examples/briefing.mp4) · [Read the one-page brief](examples/release-brief.pdf) · [Inspect a signed review](examples/signed-review.json)
 
-![Global Sign-in release review showing 120,000 modeled failures, a 45,000 limit and the session dependency](assets/release-preview.png)
+On GitHub, open the demo file, choose **Download raw file** and open it in your browser. No installation or account is needed. Choose **Alternatives → Isolated rollout → Handoff**, then **Apply to review**. Try the expired rehearsal to see why an affordable plan can still be on hold.
+
+[![The executive briefing compares four plans and shows the 105,000 fewer modeled failures from isolating the rollout](assets/briefing-preview.png)](examples/briefing.mp4)
+
+## From a meeting to a decision
+
+| Question | Where to look |
+| --- | --- |
+| Why stop the rollout? | **Present** walks through the decision, exposure, alternatives and a handoff. Previewing a plan leaves the review untouched until you apply it. |
+| How fast would recovery have to be? | **Recovery** plots both plans against the release limit. Drag the chart or use the arrow keys. Test the budget boundary, then inspect the evidence. |
+| What changed since the last proposal? | **Compare scenarios** holds up to six named plans. Compare inputs, exposure and eligibility at pin time and now. |
+| Who needs to act today? | **Portfolio** prioritizes verified decisions by deadline, evidence gaps and lost eligibility. Search revisions and export a filtered action list. |
+
+The full workspace adds scoped imports, a signing and replay workflow, a pilot lab, and a resilience studio with 11 missions. The optional team service handles shared summaries and read-only integrations.
+
+![Global Sign-in review with a recovery chart showing the 45,000 failure limit and the 5.625-minute break-even time](assets/release-preview.png)
 
 ## Run locally
 
-From the repository root, run `npm start` or `python3 tools/serve.py`. The loopback server requires Python 3. The browser app has no runtime npm dependencies. Open [Release review](http://127.0.0.1:4173/review.html), [Portfolio](http://127.0.0.1:4173/review.html#portfolio), [Pilot lab](http://127.0.0.1:4173/review.html#pilot) or [Twin studio](http://127.0.0.1:4173/). The studio is also the entry point on [GitHub Pages](https://sebby1770.github.io/aegis-horizon/).
+From the repository root, run `npm start` or `python3 tools/serve.py`. The loopback server requires Python 3. The browser app has no runtime npm dependencies. Start with the [executive briefing](http://127.0.0.1:4173/review.html#brief), [Release review](http://127.0.0.1:4173/review.html), [Portfolio](http://127.0.0.1:4173/review.html#portfolio), [Pilot lab](http://127.0.0.1:4173/review.html#pilot) or [Twin studio](http://127.0.0.1:4173/). The studio is also the entry point on [GitHub Pages](https://sebby1770.github.io/aegis-horizon/).
 
 ## Challenge the release
 
@@ -23,7 +38,7 @@ The Global Sign-in exercise assumes 100,000 eligible requests per minute, a faul
 | Full launch | 100% | 300,000 | Hold, 255,000 above the limit |
 | Defer | 0% | 0 | Reassess before launch |
 
-1. Switch between **Shared** and **Isolated**. Inspect the paths and the source of the exposure assumption. Double restore time and watch affordable exposure halve.
+1. Switch between **Shared** and **Isolated**. Choose **Traffic exposure** to inspect the paths and the source of the exposure assumption. Double restore time and watch affordable exposure halve.
 2. In **Evidence**, expire the isolated rehearsal. The model still gives an impact estimate, but eligibility changes. Try a conflict and record a reviewer's disposition.
 3. Compare interventions at four engineer-days, then reduce available capacity to one. **Record decision** captures the rationale, reviewer, next action, stop conditions, dissent and next review date.
 4. Open **Portfolio** to inspect dependencies, replay a decision under another policy, print a brief or create a revision. Verify the signed file in a fresh browser and check its key fingerprint with the signer.
@@ -33,6 +48,8 @@ All included cases are synthetic. The estimates describe failed requests if a sp
 
 ## Choose a sharing boundary
 
+- **Portable demo** contains only synthetic exercises. **Download brief** in a live review exports an unsigned, script-free snapshot. Service, build, environment and owner names are optional. Metrics and dates remain visible.
+- **Comparison files** include full scenarios, sources and evidence. Pins stay in this tab unless saved. **Export actions CSV** includes the owners and next actions in the selected queue filter. Review the contents before sharing.
 - **Local review** works offline after the page loads. Use **Export scenario JSON** to keep work in progress. Signed decisions and their outcomes stay in this browser until exported, shared or deleted. The redacted summary omits names, service details and free text. Review the remaining measurements before sharing.
 - **Team reviews** requires a separately configured [managed service](managed/README.md) and an authenticating proxy. Connecting, sharing a selected summary, previewing a catalog or Prometheus aggregate, and requesting a constrained draft are explicit actions. The static app works without this service. See [data flow and retention](docs/data-flow.md).
 - **Signing** requires WebCrypto on localhost or HTTPS. New device keys use non-extractable private keys. The browser normally persists them in IndexedDB. On macOS, WebKit 26.5 and 27.2 use a session key for first-time signing because those versions can stall on the storage write. Existing device keys are reused. A legacy key in local storage is retained until migration succeeds. If persistence is unavailable, keep your signed downloads and verify the fingerprint again after a reload. Device signatures bind content to a key. Establish reviewer identity and the credibility of evidence independently.
@@ -113,6 +130,8 @@ node managed/browser-test.mjs
 ## Project layout
 
 - `review.html` and `src/review*.js` present the review, journal and signed records. `src/release-model.js` owns the calculation, evidence and import contract.
+- `src/briefing.js` and `src/recovery-curve.js` power both the review and the portable demo. Run `npm run demo` after changing their dependencies, styles or dialog markup. `npm test` checks that the generated file matches those sources.
+- `src/scenario-workbench.js` compares unsigned proposals. `src/portfolio-ops.js` groups verified decisions into current actions and prior revisions.
 - `src/historical.js` and `src/pilot-planning.js` provide historical replay, reviewer feedback and the operating case.
 - `src/studio-evidence.js`, `src/studio-planner.js` and `src/safeguard-plans.js` manage claim history and constrained planning.
 - `index.html` and `src/styles.css` define the responsive studio.

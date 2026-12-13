@@ -7,6 +7,10 @@
   <title>Release review · Aegis Horizon</title>
   <link rel="icon" href="./assets/aegis-mark.svg">
   <link rel="stylesheet" href="./src/review.css">
+  <link rel="stylesheet" href="./src/recovery-curve.css">
+  <link rel="stylesheet" href="./src/scenario-workbench.css">
+  <link rel="stylesheet" href="./src/portfolio-ops.css">
+  <link rel="stylesheet" href="./src/briefing.css">
   <link rel="stylesheet" href="./managed/client.css">
 </head>
 <body>
@@ -36,6 +40,7 @@
         <div class="row actions">
           <button id="reset">Reset demo</button>
           <button data-open="importDialog">Import</button>
+          <button id="present"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="2" width="16" height="12" rx="2"/><path d="m8 5 4 3-4 3zM10 14v4m-4 0h8"/></svg>Present</button>
           <button id="record" class="primary">Record decision</button>
         </div>
       </div>
@@ -55,13 +60,22 @@
       </div>
       <div class="grid">
         <section class="surface map">
-          <div class="title-row"><h2>Traffic exposure</h2><span class="mono" id="scopeLabel"></span></div>
-          <div class="plot">
-            <canvas id="path" role="img" aria-describedby="flowText" aria-label="Customer traffic by dependency and exposure"></canvas>
+          <div class="title-row plot-switch">
+            <div role="group" aria-label="Chart">
+              <button aria-pressed="true" aria-controls="curve" id="showCurve">Recovery</button>
+              <button aria-pressed="false" aria-controls="exposure" id="showExposure">Traffic exposure</button>
+            </div>
+            <span class="mono" id="scopeLabel"></span>
           </div>
-          <p id="flowText"></p>
-          <p class="sub" id="scopeSource"></p>
-          <details><summary>Inspect dependency paths</summary><div id="edges"></div></details>
+          <div id="curve"></div>
+          <div id="exposure" hidden>
+            <div class="plot">
+              <canvas id="path" role="img" aria-describedby="flowText" aria-label="Customer traffic by dependency and exposure"></canvas>
+            </div>
+            <p id="flowText"></p>
+            <p class="sub" id="scopeSource"></p>
+            <details><summary>Inspect dependency paths</summary><div id="edges"></div></details>
+          </div>
         </section>
         <section class="surface settings">
           <div class="title-row"><h2>Release assumptions</h2><button class="link" id="edit">Edit inputs</button></div>
@@ -76,12 +90,19 @@
           <div class="scale"><span id="rangeMin">1 min</span><span id="rangeMax">60 min</span></div>
           <div class="facts" id="thresholds"></div>
           <div id="changes"></div>
-          <button class="link" id="math">How is this calculated? →</button>
+          <div class="title-row review-controls">
+            <button class="link" id="math">How is this calculated? →</button>
+            <div role="group" aria-label="Edit history">
+              <button id="undo" title="Undo last edit" disabled>Undo</button>
+              <button id="redo" title="Redo last edit" disabled>Redo</button>
+            </div>
+          </div>
         </section>
       </div>
       <nav class="subnav" aria-label="Review details">
-        <a href="#choices">Release options</a><a href="#proof">Evidence</a><a href="#invest">Investment plan</a>
+        <a href="#workbench">Compare scenarios</a><a href="#choices">Release options</a><a href="#proof">Evidence</a><a href="#invest">Investment plan</a>
       </nav>
+      <section id="workbench" class="surface block"></section>
       <section class="surface block" id="choices">
         <div class="title-row"><h2>Release options</h2><span class="sub">Same traffic and failure assumptions</span></div>
         <div id="alternatives"></div>
@@ -113,6 +134,7 @@
         <div class="row"><button data-open="verifyDialog">Verify &amp; replay</button><a class="button primary" href="#review">Back to review</a></div>
       </div>
       <p id="journalWarning" role="status"></p>
+      <div id="operations"></div>
       <section class="surface block"><div class="title-row"><h2>Shared dependencies</h2><label class="inline">Scope
         <select id="portfolioFilter"><option value="all">All records</option><option value="live">Imported data</option><option value="demo">Synthetic exercises</option></select>
       </label></div>
@@ -141,7 +163,7 @@
         <p class="sub">Use pre-event data for historical exercises. Check at least ten cases, ask five new reviewers to explain the decision in 90 seconds and confirm both teams want to continue. Review every miss with the service owner.</p>
       </section>
     </section>
-    <footer><span>Aegis Horizon 3.0</span><span>Local workspace · Signed records stay in this browser until shared</span></footer>
+    <footer><span>Aegis Horizon 3.1</span><span>Local workspace · Signed records stay in this browser until shared</span></footer>
   </main>
 
   <dialog id="inputDialog" aria-labelledby="inputTitle">
@@ -213,6 +235,24 @@
       </div>
       <p role="alert"></p><button type="submit" class="primary">Save outcome</button>
     </form>
+  </dialog>
+  <dialog id="briefDialog" aria-label="Executive briefing">
+    <div class="brief-top">
+      <div class="brand"><img src="./assets/aegis-mark.svg" alt="" width="34" height="34">Aegis Horizon</div>
+      <span id="briefOrigin" class="eyebrow"></span>
+      <button id="briefExit">Exit<span aria-hidden="true"> ×</span></button>
+    </div>
+    <div id="briefBody" tabindex="-1">
+      <div id="briefPage">
+        <p class="eyebrow" id="briefCase"></p>
+        <section id="briefSlide" aria-live="polite" aria-atomic="true"></section>
+      </div>
+    </div>
+    <div class="brief-bottom">
+      <button id="briefPrev">Back</button>
+      <nav aria-label="Briefing chapters" id="briefNav"></nav>
+      <button id="briefNext" class="primary">Next →</button>
+    </div>
   </dialog>
   <article id="paper"></article>
   <script type="module" src="./src/review.js"></script>
