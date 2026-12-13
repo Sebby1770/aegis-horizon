@@ -1,0 +1,14 @@
+{
+  "kind": "policy",
+  "version": 1,
+  "service": "Global Sign-in",
+  "environment": "production",
+  "synthetic": true,
+  "source": "Exercise change advisory decision R-018",
+  "policy": {
+    "owner": "Release director",
+    "version": "2",
+    "allocationPct": 20,
+    "effectiveAt": "2026-12-06T00:00:00Z"
+  }
+}

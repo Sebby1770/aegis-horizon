@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Release review · Aegis Horizon</title>
+  <link rel="icon" href="./assets/aegis-mark.svg">
+  <link rel="stylesheet" href="./src/review.css">
+  <link rel="stylesheet" href="./src/recovery-curve.css">
+  <link rel="stylesheet" href="./src/scenario-workbench.css">
+  <link rel="stylesheet" href="./src/portfolio-ops.css">
+  <link rel="stylesheet" href="./src/briefing.css">
+  <link rel="stylesheet" href="./managed/client.css">
+</head>
+<body>
+  <a href="#content" class="skip">Skip to review</a>
+  <header class="mast">
+    <div class="wrap mast-inner">
+      <a class="brand" href="./review.html"><img src="./assets/aegis-mark.svg" alt="" width="36" height="36">Aegis Horizon</a>
+      <nav aria-label="Workspaces">
+        <a href="#review">Release review</a>
+        <a href="#portfolio">Portfolio</a>
+        <a href="#pilot">Pilot lab</a>
+        <a href="./index.html">Twin studio ↗</a>
+      </nav>
+      <button id="managedReview" class="quiet">Team reviews</button>
+    </div>
+  </header>
+  <main class="wrap" id="content">
+    <noscript>Enable JavaScript for local modeling and signature checks.</noscript>
+    <p id="notice" role="status" hidden></p>
+    <section id="review">
+      <div class="page-head">
+        <div>
+          <div class="eyebrow"><span id="origin">Synthetic exercise</span><span id="build"></span></div>
+          <h1 id="service">Global Sign-in</h1>
+          <p class="sub" id="owner"></p>
+        </div>
+        <div class="row actions">
+          <button id="reset">Reset demo</button>
+          <button data-open="importDialog">Import</button>
+          <button id="present"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="2" width="16" height="12" rx="2"/><path d="m8 5 4 3-4 3zM10 14v4m-4 0h8"/></svg>Present</button>
+          <button id="record" class="primary">Record decision</button>
+        </div>
+      </div>
+      <div class="verdict surface" id="summary" aria-live="polite">
+        <div>
+          <div class="eyebrow">Recommendation</div>
+          <h2 id="headline" tabindex="-1"></h2>
+          <p id="reason"></p>
+          <button class="link" id="viewEvidence">Review evidence →</button>
+        </div>
+        <div class="impact">
+          <div class="eyebrow">Modeled failed requests</div>
+          <div class="amount"><strong id="loss"></strong><span id="delta"></span></div>
+          <div class="meter" aria-hidden="true"><i></i><b></b></div>
+          <div class="scale"><span id="limit"></span><span id="remaining"></span></div>
+        </div>
+      </div>
+      <div class="grid">
+        <section class="surface map">
+          <div class="title-row plot-switch">
+            <div role="group" aria-label="Chart">
+              <button aria-pressed="true" aria-controls="curve" id="showCurve">Recovery</button>
+              <button aria-pressed="false" aria-controls="exposure" id="showExposure">Traffic exposure</button>
+            </div>
+            <span class="mono" id="scopeLabel"></span>
+          </div>
+          <div id="curve"></div>
+          <div id="exposure" hidden>
+            <div class="plot">
+              <canvas id="path" role="img" aria-describedby="flowText" aria-label="Customer traffic by dependency and exposure"></canvas>
+            </div>
+            <p id="flowText"></p>
+            <p class="sub" id="scopeSource"></p>
+            <details><summary>Inspect dependency paths</summary><div id="edges"></div></details>
+          </div>
+        </section>
+        <section class="surface settings">
+          <div class="title-row"><h2>Release assumptions</h2><button class="link" id="edit">Edit inputs</button></div>
+          <div class="field">
+            <span id="rolloutLabel">Session service</span>
+            <div role="group" aria-labelledby="rolloutLabel" id="modes">
+              <button data-mode="shared">Shared</button><button data-mode="isolated">Isolated</button>
+            </div>
+          </div>
+          <label for="duration" class="between">Time to restore <output id="minutes"></output></label>
+          <input type="range" id="duration" min="1" max="60" step="1" value="15">
+          <div class="scale"><span id="rangeMin">1 min</span><span id="rangeMax">60 min</span></div>
+          <div class="facts" id="thresholds"></div>
+          <div id="changes"></div>
+          <div class="title-row review-controls">
+            <button class="link" id="math">How is this calculated? →</button>
+            <div role="group" aria-label="Edit history">
+              <button id="undo" title="Undo last edit" disabled>Undo</button>
+              <button id="redo" title="Redo last edit" disabled>Redo</button>
+            </div>
+          </div>
+        </section>
+      </div>
+      <nav class="subnav" aria-label="Review details">
+        <a href="#workbench">Compare scenarios</a><a href="#choices">Release options</a><a href="#proof">Evidence</a><a href="#invest">Investment plan</a>
+      </nav>
+      <section id="workbench" class="surface block"></section>
+      <section class="surface block" id="choices">
+        <div class="title-row"><h2>Release options</h2><span class="sub">Same traffic and failure assumptions</span></div>
+        <div id="alternatives"></div>
+      </section>
+      <section class="surface block" id="proof" tabindex="-1">
+        <div class="title-row"><h2>Evidence review</h2><span id="readiness"></span></div>
+        <div id="observations"></div>
+        <div class="row" id="rehearsal">
+          <button data-proof="current">Load rehearsal</button><button data-proof="expired">Expire proof</button>
+          <button data-proof="missing">Remove proof</button><button data-proof="conflict">Simulate conflict</button>
+        </div>
+        <div class="row"><button class="link" data-open="importDialog">Import observations →</button>
+          <button class="link" id="exportTemplate">Export scenario JSON</button>
+          <button class="link" id="exportPolicy">Export policy</button></div>
+      </section>
+      <section class="surface block" id="invest">
+        <div class="title-row">
+          <h2>Investment plan</h2>
+          <label class="inline">Engineer-days available <input id="capacity" type="number" min="0" step="any" max="1000000" value="4"></label>
+        </div>
+        <p class="sub">Compare intervention estimates against the release limit and available effort. Rehearse the selected change before relying on it.</p>
+        <div id="investments"></div><p id="constraint"></p>
+      </section>
+    </section>
+
+    <section id="portfolio" hidden>
+      <div class="page-head">
+        <div><div class="eyebrow">Signed decisions</div><h1>Portfolio</h1></div>
+        <div class="row"><button data-open="verifyDialog">Verify &amp; replay</button><a class="button primary" href="#review">Back to review</a></div>
+      </div>
+      <p id="journalWarning" role="status"></p>
+      <div id="operations"></div>
+      <section class="surface block"><div class="title-row"><h2>Shared dependencies</h2><label class="inline">Scope
+        <select id="portfolioFilter"><option value="all">All records</option><option value="live">Imported data</option><option value="demo">Synthetic exercises</option></select>
+      </label></div>
+      <p class="sub">Counts use the latest local revisions per signing key. Overlap describes cohorts within individual releases. Separate reviews may affect the same people.</p>
+      <div id="groups"></div></section>
+      <section class="surface block"><h2>Decision history</h2><div id="history"></div></section>
+      <section class="surface block" id="selected" hidden></section>
+    </section>
+
+    <section id="pilot" hidden>
+      <div class="page-head"><div><div class="eyebrow">Field validation</div><h1>Pilot lab</h1></div>
+        <div class="row"><button id="exportPilot">Export redacted results</button><button class="primary" id="addTrial">Log outcome</button></div>
+      </div>
+      <section class="surface block">
+        <div class="title-row"><h2>Review outcomes</h2>
+          <label class="inline">Dataset<select id="trialFilter"><option value="live">Imported data</option><option value="demo">Synthetic exercises</option></select></label>
+        </div>
+        <div id="metrics"></div>
+        <p class="sub">Compare paired preparation times and mean absolute errors in failed requests. The simple baseline assumes only the planned rollout is exposed.</p>
+        <div id="trials"></div>
+      </section>
+      <section class="surface block"><h2>Calibration by service</h2><div id="calibration"></div></section>
+      <section class="surface block" id="historical"></section>
+      <section class="surface block" id="planning"></section>
+      <section class="surface block"><h2>90-day pilot criteria</h2><div id="gates"></div>
+        <p class="sub">Use pre-event data for historical exercises. Check at least ten cases, ask five new reviewers to explain the decision in 90 seconds and confirm both teams want to continue. Review every miss with the service owner.</p>
+      </section>
+    </section>
+    <footer><span>Aegis Horizon 3.1</span><span>Local workspace · Signed records stay in this browser until shared</span></footer>
+  </main>
+
+  <dialog id="inputDialog" aria-labelledby="inputTitle">
+    <form id="inputs">
+      <div class="title-row"><h2 id="inputTitle">Model inputs</h2><button type="button" data-close>Close</button></div>
+      <p class="sub">Edits apply to the working scenario. Signed records retain the original values.</p>
+      <div id="inputFields" class="fields"></div>
+      <p role="alert"></p>
+      <div class="row"><button type="button" data-close>Cancel</button><button type="submit" class="primary">Apply inputs</button></div>
+    </form>
+  </dialog>
+  <dialog id="mathDialog" aria-labelledby="mathTitle">
+    <div class="title-row"><h2 id="mathTitle">Impact calculation</h2><button data-close>Close</button></div>
+    <div id="calculation"></div>
+  </dialog>
+  <dialog id="importDialog" aria-labelledby="importTitle">
+    <div class="title-row"><h2 id="importTitle">Preview local data</h2><button data-close>Cancel</button></div>
+    <p>Choose a service template, policy, reliability window, rehearsal or full scenario. Review scope and units before applying it.</p>
+    <label>Scenario or source (.json)<input id="inputFile" type="file" accept=".json,application/json"></label>
+    <div class="row"><a download href="./examples/global-sign-in.json">Sample scenario</a><a download href="./examples/service.json">Service template</a><a download href="./examples/policy.json">Example policy</a></div>
+    <div id="preview" role="status"></div><button class="primary" id="applyImport" disabled>Apply import</button>
+  </dialog>
+  <dialog id="resolveDialog" aria-labelledby="resolveTitle">
+    <form id="resolve">
+      <div class="title-row"><h2 id="resolveTitle">Resolve conflicting evidence</h2><button data-close type="button">Cancel</button></div>
+      <p class="sub">Select the observation to retain. Your decision preserves the original observations and their expiry dates.</p>
+      <label>Accepted observation<select name="preferred" required></select></label>
+      <label>Reviewer<input name="reviewer" required maxlength="120"></label>
+      <label>Why does this observation apply?<textarea name="rationale" required maxlength="240"></textarea></label>
+      <p role="alert"></p><button class="primary" type="submit">Record disposition</button>
+    </form>
+  </dialog>
+  <dialog id="recordDialog" aria-labelledby="recordTitle">
+    <form id="decision">
+      <div class="title-row"><h2 id="recordTitle">Record a decision</h2><button type="button" data-close>Cancel</button></div>
+      <p id="signSummary"></p>
+      <div class="fields">
+        <label>Decision<select name="disposition"><option>Hold</option><option>Defer</option><option>Eligible for owner review</option><option>Approved</option></select></label>
+        <label>Decision reviewer<input name="reviewer" required maxlength="100" placeholder="Name or role"></label>
+        <label>Shared dependency<input name="dependency" required maxlength="100"></label>
+        <label>Next review (local time)<input name="reviewAt" type="datetime-local" required></label>
+        <label class="wide">Rationale<textarea name="rationale" rows="2" maxlength="500" required></textarea></label>
+        <label class="wide">Next action<input name="next" required maxlength="500"></label>
+        <label class="wide">Stop conditions<textarea name="stop" rows="2" maxlength="500" required></textarea></label>
+        <label class="wide">Dissent or unresolved questions (optional)<input name="dissent" maxlength="500"></label>
+      </div>
+      <p role="alert"></p>
+      <button type="submit" class="primary">Sign &amp; save locally</button>
+    </form>
+  </dialog>
+  <dialog id="verifyDialog" aria-labelledby="verifyTitle">
+    <div class="title-row"><h2 id="verifyTitle">Verify &amp; replay</h2><button data-close>Close</button></div>
+    <p><a download href="./examples/signed-review.json">Download a signed synthetic example</a></p>
+    <label>Signed release review (.json)<input id="recordFile" type="file" accept=".json,application/json"></label>
+    <p id="verification" role="status"></p><button id="saveVerified" class="primary" disabled>Add verified record to portfolio</button>
+  </dialog>
+  <dialog id="trialDialog" aria-labelledby="trialTitle">
+    <form id="trial">
+      <div class="title-row"><h2 id="trialTitle">Log a paired outcome</h2><button type="button" data-close>Cancel</button></div>
+      <label>Signed review<select required name="recordId"></select></label>
+      <div class="fields">
+        <label>Team alias<input required name="team" maxlength="60"></label>
+        <label>Actual failed requests<input name="actual" type="number" min="0" required></label>
+        <label>Usual preparation (min)<input name="before" type="number" min="1" max="10080" required></label>
+        <label>With Aegis (min)<input name="after" type="number" min="0" max="10080" required></label>
+        <label>Review corrections<input name="corrections" type="number" min="0" value="0" required></label>
+        <label>Decision outcome<select name="outcome"><option>Confirmed</option><option>Revised</option><option>Missed</option></select></label>
+        <label class="inline wide"><input name="followedUp" type="checkbox">Follow-up complete</label>
+      </div>
+      <p role="alert"></p><button type="submit" class="primary">Save outcome</button>
+    </form>
+  </dialog>
+  <dialog id="briefDialog" aria-label="Executive briefing">
+    <div class="brief-top">
+      <div class="brand"><img src="./assets/aegis-mark.svg" alt="" width="34" height="34">Aegis Horizon</div>
+      <span id="briefOrigin" class="eyebrow"></span>
+      <button id="briefExit">Exit<span aria-hidden="true"> ×</span></button>
+    </div>
+    <div id="briefBody" tabindex="-1">
+      <div id="briefPage">
+        <p class="eyebrow" id="briefCase"></p>
+        <section id="briefSlide" aria-live="polite" aria-atomic="true"></section>
+      </div>
+    </div>
+    <div class="brief-bottom">
+      <button id="briefPrev">Back</button>
+      <nav aria-label="Briefing chapters" id="briefNav"></nav>
+      <button id="briefNext" class="primary">Next →</button>
+    </div>
+  </dialog>
+  <article id="paper"></article>
+  <script type="module" src="./src/review.js"></script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+{
+  "kind": "rehearsal",
+  "version": 1,
+  "synthetic": true,
+  "service": "Account Search",
+  "evidence": [
+    {
+      "id": "fixture-scope",
+      "claim": "scope",
+      "unit": "percent",
+      "synthetic": true,
+      "service": "Account Search",
+      "environment": "production",
+      "build": "search-72",
+      "mode": "isolated",
+      "value": 5,
+      "observedAt": "2026-12-05T23:00:00.000Z",
+      "expiresAt": "2026-12-06T23:00:00.000Z",
+      "reviewedAt": "2026-12-05T23:01:00.000Z",
+      "reviewer": "Exercise facilitator",
+      "source": "examples/rehearsal-fixture.json",
+      "digest": "3a86b0551db5ba940f1ebead2052744d5f07d94ead271918c0419b49d8ac7382"
+    },
+    {
+      "id": "fixture-recovery",
+      "claim": "recovery",
+      "unit": "minutes",
+      "synthetic": true,
+      "service": "Account Search",
+      "environment": "production",
+      "build": "search-72",
+      "mode": "isolated",
+      "value": 15,
+      "observedAt": "2026-12-05T23:00:00.000Z",
+      "expiresAt": "2026-12-06T23:00:00.000Z",
+      "reviewedAt": "2026-12-05T23:01:00.000Z",
+      "reviewer": "Exercise facilitator",
+      "source": "examples/rehearsal-fixture.json",
+      "digest": "3a86b0551db5ba940f1ebead2052744d5f07d94ead271918c0419b49d8ac7382"
+    }
+  ]
+}

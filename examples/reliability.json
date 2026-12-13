@@ -1,0 +1,21 @@
+{
+  "kind": "reliability",
+  "version": 1,
+  "synthetic": true,
+  "service": "Account Search",
+  "source": "Example search aggregate",
+  "rpm": 30000,
+  "window": {
+    "start": "2026-11-06T00:00:00.000Z",
+    "end": "2026-12-06T00:00:00.000Z",
+    "requests": 1296000000,
+    "spent": 540000,
+    "sloPct": 99.95
+  },
+  "units": {
+    "rpm": "requests/min",
+    "requests": "requests",
+    "spent": "requests",
+    "sloPct": "percent"
+  }
+}

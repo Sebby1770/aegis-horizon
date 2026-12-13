@@ -1,5 +1,30 @@
 # Changelog
 
+## [3.1.0] — 2026-12-14
+
+- Open four synthetic exercises from one portable HTML file. The build checks the file against the source modules on every test run.
+- Present the current release in four chapters. Preview alternatives, apply one explicitly or download a standalone, unsigned briefing with names omitted by default.
+- Explore recovery time against the exact release limit, including uncertain exposure. Undo or redo edits within a review.
+- Pin up to six plans, compare changes in inputs and evidence, and recheck each plan as observations expire. Retaining a plan on this browser is opt-in.
+- Prioritize signed decisions by deadline and eligibility, search history, flag parallel revisions and export filtered actions as CSV.
+- Preserve the 3.0.0 evaluator and signed packet format for reproducible replay.
+
+## [3.0.0] — 2026-12-12
+
+- Model Global Sign-in releases, compare rollout options, test assumptions against an error budget and inspect scoped rehearsal evidence.
+- Preview service, policy, reliability and evidence imports. Sign a decision, verify and replay it offline, revisit the policy and print a linked brief.
+- Group decisions by dependency, log paired review outcomes and compare historical estimates with a rollout-only baseline in Pilot lab.
+- Align the 11 exercise missions across roles, charts and reports. Review proof by claim and plan safeguards against effort and delivery constraints.
+- Move local signing keys to non-extractable browser storage. Add an optional authenticated team register with service signatures, aggregate metrics and constrained drafts.
+
+## [2.5.0] — 2026-12-06
+
+- Stage multiple safeguards, compare their combined effect on integrity, continuity, and coverage, then apply or discard the plan. Snapshot comparisons show which controls changed.
+- Verify downloaded signed and digest-only JSON packets locally, including packets exported by earlier releases.
+- Navigate directly to the twin, mission controls, posture analysis, or briefing. Packet actions share a menu, and rehearsal controls sit beside the timeline.
+- Merge portfolio backups while retaining local snapshots and resolving profile name collisions. Restoring a backup preserves both the active profile and its unsaved settings. Earlier local storage formats migrate to a single workspace record.
+- Cover the browser workflows in CI alongside the install-free Node suite.
+
 ## [2.4.0] — 2026-09-28
 
 ### Added

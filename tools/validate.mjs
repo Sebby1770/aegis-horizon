@@ -5,9 +5,38 @@ import { decodeScenario, encodeScenario } from "../src/share.js";
 
 const requiredFiles = [
   "index.html",
+  "review.html",
+  "src/review.js",
+  "src/review.css",
+  "src/demo.js",
+  "src/briefing.js",
+  "src/briefing.css",
+  "src/portfolio-ops.js",
+  "src/portfolio-ops.css",
+  "src/recovery-curve.js",
+  "src/recovery-curve.css",
+  "src/scenario-workbench.js",
+  "src/scenario-workbench.css",
+  "src/review-journal.js",
+  "src/review-records.js",
+  "src/review-view.js",
+  "src/release-model.js",
+  "src/historical.js",
+  "src/pilot-planning.js",
+  "src/studio-evidence.js",
+  "src/safeguard-plans.js",
+  "src/studio-planner.js",
+  "managed/client.js",
+  "managed/client.css",
+  "examples/service.json",
+  "examples/policy.json",
+  "examples/reliability.json",
+  "examples/rehearsal.json",
+  "examples/signed-review.json",
   "src/app.js",
   "src/share.js",
   "src/sanitize.js",
+  "src/portfolio.js",
   "src/focus.js",
   "src/data.js",
   "src/score.js",
@@ -107,6 +136,12 @@ async function main() {
   await assert(byPath["index.html"].includes("src/styles.css"), "index.html must load the stylesheet");
   await assert(!/https?:\/\//.test(byPath["index.html"]), "index.html should not depend on remote assets");
 
+  await assert(byPath["index.html"].includes("review.html"), "studio must link to release reviews");
+  await assert(byPath["index.html"].includes("./review.html#brief"), "studio must link to the executive demo");
+  for (const path of ["src/review.js", "src/review.css", "managed/client.css",
+    "src/briefing.css", "src/recovery-curve.css", "src/portfolio-ops.css", "src/scenario-workbench.css"]) {
+    await assert(byPath["review.html"].includes(path), "missing release asset " + path);
+  }
   // Named profiles + portfolio import/export controls
   await assert(byPath["index.html"].includes('id="profileNameInput"'), "profile name input required");
   await assert(byPath["index.html"].includes('id="saveAsProfileButton"'), "Save As profile button required");
@@ -268,9 +303,14 @@ async function main() {
   await assert(byPath["src/styles.css"].includes("is-best-flip"), "best-flip row styles required");
   await assert(byPath["src/styles.css"].includes("is-worst-flip"), "worst-flip row styles required");
 
+  // The demo, service packs and all local modules must ship together.
+  for (const page of ["review.html", "index.html"]) {
+    const ids = [...byPath[page].matchAll(/\bid="([^"]+)"/g)].map(match => match[1]);
+    await assert(new Set(ids).size === ids.length, page + " contains duplicate IDs");
+  }
   // Package version
   const pkg = JSON.parse(byPath["package.json"]);
-  await assert(pkg.version === "2.4.0", `package.json version should be 2.4.0 (got ${pkg.version})`);
+  await assert(byPath["CHANGELOG.md"].includes(`[${pkg.version}]`), "CHANGELOG must include the package version");
   await assert(!pkg.dependencies || Object.keys(pkg.dependencies).length === 0, "no runtime npm dependencies allowed");
   await assert(byPath["CHANGELOG.md"].includes("[2.4.0]"), "CHANGELOG must include 2.4.0");
   await assert(byPath["CHANGELOG.md"].includes("[2.3.0]"), "CHANGELOG must include 2.3.0");
@@ -293,7 +333,7 @@ async function main() {
   await assert(byPath["README.md"].includes("https://sebby1770.github.io/aegis-horizon/"), "README must document Pages URL");
 
   // No remote network calls in app modules (blob/data/local only)
-  const appSources = ["src/app.js", "src/data.js", "src/score.js", "src/techniques.js", "src/sign.js"].map((p) => byPath[p]).join("\n");
+  const appSources = requiredFiles.filter((p) => p.startsWith("src/") && p.endsWith(".js")).map((p) => byPath[p]).join("\n");
   await assert(!/fetch\s*\(/.test(appSources), "app code must not use fetch");
   await assert(!/XMLHttpRequest/.test(appSources), "app code must not use XMLHttpRequest");
   await assert(!/WebSocket/.test(appSources), "app code must not use WebSocket");

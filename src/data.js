@@ -537,9 +537,9 @@ export const controlWeights = {
 };
 
 export const lenses = {
-  board: { label: "Board", integrityShift: 2, loadShift: -4, caption: "Decision packet" },
-  soc: { label: "SOC", integrityShift: 0, loadShift: 6, caption: "Operator drill" },
-  legal: { label: "Trust", integrityShift: -1, loadShift: 2, caption: "Evidence review" }
+  board: { label: "Board", caption: "Decision packet" },
+  soc: { label: "SOC", caption: "Operator drill" },
+  legal: { label: "Trust", caption: "Evidence review" }
 };
 
 export const horizonProfiles = {

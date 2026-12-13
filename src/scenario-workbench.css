@@ -1,0 +1,66 @@
+#workbench .wb-pin {
+  color: var(--mint);
+  background: #15342f;
+  border-color: #387865;
+}
+#workbench .wb-pin:hover { border-color: var(--mint); }
+#workbench .wb-heading { flex: 1 1 310px; }
+#workbench .wb-heading p { margin-top: 5px; }
+#workbench [role="alert"]:empty { display: none; }
+.wb-rows { overflow-wrap: anywhere; }
+.wb-rows article { padding: 14px 0; border-bottom: 1px solid var(--rule); }
+.wb-rows article:last-child { padding-bottom: 0; border: 0; }
+.wb-grid {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.55fr) 68px;
+  gap: 12px;
+  padding-inline: 14px;
+}
+.wb-current {
+  margin-top: 16px;
+  padding-block: 12px;
+  border-radius: 8px;
+  background: var(--bg);
+}
+.wb-cell { min-width: 0; display: grid; gap: 2px; }
+.wb-cell .eyebrow { font-size: .69rem; }
+.wb-cell h3 { margin: 0; }
+.wb-cell small { font-size: .82rem; }
+.wb-cell[data-tone] strong { color: var(--signal); font-size: .94rem; }
+.wb-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px 16px;
+  margin: 8px 14px 0;
+}
+.wb-tools .row { gap: 16px; }
+.wb-tools .link, .wb-details summary { font-size: .84rem; }
+.wb-details { margin: 0; min-width: 0; }
+.wb-details[open] { width: 100%; }
+.wb-details table { table-layout: fixed; }
+.wb-preview .wb-cell { padding-block: 8px; border-top: 1px solid var(--rule); overflow-wrap: anywhere; }
+@media (max-width: 960px) {
+  .wb-grid { padding-inline: 8px; gap: 10px; }
+  .wb-tools { margin-inline: 8px; }
+}
+@media (max-width: 780px) {
+  .wb-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  .wb-grid > :first-child { grid-column: 1 / -1; }
+  .wb-grid > button { align-self: center; }
+  .wb-tools { row-gap: 2px; }
+  .wb-details summary { padding-block: 10px; }
+  .wb-details table td { min-width: 0; overflow-wrap: anywhere; }
+  .wb-details table td::before { max-width: 40%; text-align: left; }
+}
+@media (max-width: 540px) {
+  .wb-actions { width: 100%; }
+  .wb-actions > button { flex: 1 1 110px; }
+  .wb-actions:has(button:last-child:not([hidden])) .wb-pin { flex-basis: 100%; }
+  .wb-tools > .row { width: 100%; justify-content: space-between; }
+}
+@media print {
+  #workbench { display: none; }
+}

@@ -6,3 +6,9 @@ coverage/
 .env.*
 *.log
 _site/
+test-results/
+__pycache__/
+*.pyc
+*.sqlite*
+*.pem
+.venv/

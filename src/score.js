@@ -1,11 +1,19 @@
 /**
- * Pure scoring and packet helpers. No DOM. Numbers must match the 1.1 twin.
+ * Pure scoring and packet helpers. Each lens presents the same underlying exercise.
  *
  * Scoring functions take (state, mission, lens, horizon, controlWeights)
  * so Node tests can evaluate posture without the studio shell.
  */
 
+import { evidenceLedger } from "./studio-evidence.js";
 import { techniqueCoverage, techniquesForPolicy } from "./techniques.js";
+
+// The previous Board baseline now applies to every view. Revisions to these
+// assumptions belong to a versioned model, independent of audience selection.
+export const STUDIO_MODEL = "studio-3.0";
+const integrityBaseline = 2;
+const governanceBaseline = 6;
+const coordinationBaseline = 8;
 
 export function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
@@ -35,7 +43,7 @@ export function integrityScore(state, mission, lens, horizon, controlWeights) {
         safeguardLift -
         pressurePenalty -
         horizon.drift +
-        lens.integrityShift +
+        integrityBaseline +
         recoveryLift +
         attestationLift
     ),
@@ -65,10 +73,9 @@ export function decisionLoad(state, mission, lens, horizon, controlWeights) {
   const horizonLoad = state.horizon === 180 ? 10 : state.horizon === 30 ? -2 : 4;
   return clamp(
     Math.round(
-      12 +
+      coordinationBaseline +
         pressureScore(state, mission, lens, horizon, controlWeights) * 0.34 +
         mission.nodes.length +
-        lens.loadShift +
         horizonLoad -
         coverage(state, mission, lens, horizon, controlWeights) * 0.09
     ),
@@ -77,8 +84,8 @@ export function decisionLoad(state, mission, lens, horizon, controlWeights) {
   );
 }
 
-export function evidenceReady(state, _mission, _lens, _horizon, _controlWeights) {
-  return Object.values(state.controls).filter(Boolean).length;
+export function evidenceReady(state, mission) {
+  return evidenceLedger(state, mission).filter(item => item.status === "Current").length;
 }
 
 export function signalScore(state, mission, lens, horizon, controlWeights) {
@@ -107,7 +114,7 @@ export function decisionHeadline(score, _state, _mission, _lens, _horizon, _cont
 
 export function decisionSummary(score, _state, mission, lens, horizon, _controlWeights) {
   if (score >= 82) {
-    return `${mission.crownJewel} has enough evidence for a high-confidence ${lens.caption.toLowerCase()}.`;
+    return `${mission.crownJewel} has a strong modeled posture. Review each evidence item before using the ${lens.caption.toLowerCase()}.`;
   }
   if (score >= 66) {
     return `${mission.crownJewel} is defensible, but the next rehearsal should reduce authority and supplier ambiguity.`;
@@ -437,8 +444,8 @@ export function buildPacketCsvRecords(score, state, mission, lens, horizon, cont
     records.push(["timeline", `${time} ${action}`]);
   });
 
-  mission.evidence.forEach((item) => {
-    records.push(["evidence", item]);
+  evidenceLedger(state, mission).forEach(({ claim, status }) => {
+    records.push(["evidence", `${claim} (${status})`]);
   });
 
   return records;
@@ -539,7 +546,7 @@ export function packetMarkdown(score, state, mission, lens, horizon, controlWeig
   const rows = buildPolicyRows(score, state, mission, lens, horizon, controlWeights);
   const policies = rows.map((row) => `- ${row.rule}`).join("\n");
   const timeline = mission.timeline.map(([time, action]) => `- ${time} ${action}`).join("\n");
-  const evidence = mission.evidence.map((item) => `- ${item}`).join("\n");
+  const evidence = evidenceLedger(state, mission).map(({ claim, status }) => `- ${claim} (${status})`).join("\n");
   const csf = csfFunctions(state, mission, lens, horizon, controlWeights);
   const index = resilienceIndex(state, mission, lens, horizon, controlWeights);
   const playbook = playbookBeats(state, mission, lens, horizon, controlWeights);
@@ -564,7 +571,7 @@ export function packetMarkdown(score, state, mission, lens, horizon, controlWeig
     "## Evidence",
     evidence,
     "",
-    "## NIST CSF 2.0",
+    "## NIST CSF 2.0 exercise scores",
     csfLines,
     "",
     "## Continuity playbook",
@@ -908,7 +915,7 @@ export function csfFunctions(state, mission, lens, horizon, controlWeights) {
         (controls.approvals ? 16 : 3) +
         (controls.privacy ? 10 : 0) +
         (controls.attestation ? 8 : 0) +
-        (Number(lens?.integrityShift) || 0) * 3 -
+        governanceBaseline -
         drift * 1.2
     ),
     identify: boundedScore(

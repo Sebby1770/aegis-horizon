@@ -10,7 +10,7 @@ Please open a private security advisory in GitHub if available, or create a mini
 
 ## Scope
 
-Aegis Horizon is a defensive simulation dashboard. Reports about data exposure, unsafe dependencies, cross-site scripting, or incorrect risk calculations are welcome.
+Aegis Horizon includes a static release-review workspace, a defensive simulation studio and an optional managed review service. Reports about exposure of review data, incorrect evaluation or replay, team isolation, authorization, signature checks and application dependencies are welcome. For a managed pilot, review the [data flow](docs/data-flow.md) and [operator guide](managed/README.md). Keep credentials, private keys and live records outside the repository and its public document root.
 
 Out of scope:
 
