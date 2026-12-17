@@ -1,4 +1,37 @@
-# Aegis Horizon 3.1
+# Aegis Horizon 4.0
+
+**Six releases. Eight engineer-days. Which change goes first?**
+
+Aegis Horizon helps engineering leaders decide where to spend limited recovery time, test a release against its failure budget, and record a decision another reviewer can reproduce.
+
+[**GitHub Pages (main)**](https://sebby1770.github.io/aegis-horizon/) · [Watch the portfolio tour](examples/command-tour.mp4) · [Read the one-page decision brief](examples/portfolio-brief.pdf) · [Download the offline exercise](examples/command-center.html)
+
+[![A six-service release map with three holds, three shared upstream systems and 508,000 conditional failures](assets/command-preview.png)](examples/command-tour.mp4)
+
+### One budget, two defensible decisions
+
+The included exercise uses six synthetic releases with different traffic, dependencies and recovery evidence. Both proposals use eight engineer-days.
+
+| Plan | Modeled failed requests | Releases within limit | Eligible for owner review |
+| --- | ---: | ---: | ---: |
+| Current | 508,000 | 4 of 6 | 3 of 6 |
+| Meet more limits | 180,000 | 6 of 6 | 3 of 6 |
+| Reduce failures | 113,000 | 5 of 6 | 3 of 6 |
+
+The second proposal avoids 67,000 more modeled failures but leaves one release over its limit. Neither proposal improves the count of releases with sufficient evidence. The totals add upper estimates for separate fault scenarios. They cannot predict incident probability, simultaneous failures or unique affected customers.
+
+### Try the decision in two minutes
+
+1. In **Overview**, choose **Proposed**. Global Sign-in falls from 120,000 to 40,000 modeled failures. The hold remains because the rehearsal took 15 minutes and the proposal assumes five.
+2. In **Allocation**, switch between the two objectives or lock a release. The chart recalculates the best available plan at each effort level. Open **Briefing** to review owners and export a printable plan.
+3. In **Stress test**, select **Current** and Global Sign-in. Test the 5.625-minute limit, then the six-minute breach. Open the selected inputs in an independent release review.
+4. In **Rollout replay**, roll back at detection. The original case still exceeds the limit by 3,000 failures. Test how much earlier detection would have to happen.
+
+For an offline meeting, download the [portable command center](examples/command-center.html) using GitHub’s **Download raw file** button. Open the saved HTML file in a browser. It contains the synthetic portfolio and the same planner, stress model and replay, with no installation or network access required.
+
+[Command center guide](docs/command-center.md) · [Read-only CI checks](docs/check-releases.md) · [Signed review workflow](docs/release-review.md) · [Data flow](docs/data-flow.md)
+
+## Review a single release
 
 **Would you approve a 5% rollout if a shared session service exposed 40% of traffic?**
 
@@ -25,7 +58,7 @@ The full workspace adds scoped imports, a signing and replay workflow, a pilot l
 
 ## Run locally
 
-From the repository root, run `npm start` or `python3 tools/serve.py`. The loopback server requires Python 3. The browser app has no runtime npm dependencies. Start with the [executive briefing](http://127.0.0.1:4173/review.html#brief), [Release review](http://127.0.0.1:4173/review.html), [Portfolio](http://127.0.0.1:4173/review.html#portfolio), [Pilot lab](http://127.0.0.1:4173/review.html#pilot) or [Twin studio](http://127.0.0.1:4173/). The studio is also the entry point on [GitHub Pages](https://sebby1770.github.io/aegis-horizon/).
+From the repository root, run `npm start` or `python3 tools/serve.py`. The loopback server requires Python 3. The browser app has no runtime npm dependencies. Start with the [command center](http://127.0.0.1:4173/), [executive briefing](http://127.0.0.1:4173/review.html#brief), [Release review](http://127.0.0.1:4173/review.html), [Portfolio](http://127.0.0.1:4173/review.html#portfolio), [Pilot lab](http://127.0.0.1:4173/review.html#pilot) or [Twin studio](http://127.0.0.1:4173/studio.html). Existing studio scenario links still open the original posture.
 
 ## Challenge the release
 
@@ -48,6 +81,7 @@ All included cases are synthetic. The estimates describe failed requests if a sp
 
 ## Choose a sharing boundary
 
+- **Command center** can import up to 12 releases, including working copies of verified local decisions. JSON exports contain complete scenario inputs and observation details. The CSV and printable brief include service and owner names. Treat exported artifacts as sensitive. All three are unsigned.
 - **Portable demo** contains only synthetic exercises. **Download brief** in a live review exports an unsigned, script-free snapshot. Service, build, environment and owner names are optional. Metrics and dates remain visible.
 - **Comparison files** include full scenarios, sources and evidence. Pins stay in this tab unless saved. **Export actions CSV** includes the owners and next actions in the selected queue filter. Review the contents before sharing.
 - **Local review** works offline after the page loads. Use **Export scenario JSON** to keep work in progress. Signed decisions and their outcomes stay in this browser until exported, shared or deleted. The redacted summary omits names, service details and free text. Review the remaining measurements before sharing.
@@ -134,7 +168,9 @@ node managed/browser-test.mjs
 - `src/scenario-workbench.js` compares unsigned proposals. `src/portfolio-ops.js` groups verified decisions into current actions and prior revisions.
 - `src/historical.js` and `src/pilot-planning.js` provide historical replay, reviewer feedback and the operating case.
 - `src/studio-evidence.js`, `src/studio-planner.js` and `src/safeguard-plans.js` manage claim history and constrained planning.
-- `index.html` and `src/styles.css` define the responsive studio.
+- `index.html`, `src/command.js`, `src/fleet-model.js` and `src/command-plan.js` connect the portfolio to the shared evaluator. `tools/build-command.mjs` packages the offline exercise.
+- `src/assurance-lab.js` and `src/rollout-replay.js` model sensitivity and recovery timing. `tools/check-releases.mjs` evaluates local files for automation.
+- `studio.html` and `src/styles.css` define the responsive studio.
 - `src/data.js`, `src/score.js`, and `src/techniques.js` hold the missions, scoring model, graph analysis, and defensive technique catalog.
 - `src/app.js` connects the controls, canvas, reports, and file operations. `src/portfolio.js`, `src/sanitize.js`, `src/share.js`, `src/focus.js`, and `src/sign.js` handle saved workspaces, data validation, links, keyboard focus, and cryptography.
 - `tools/` contains the Node tests and static validation. Release history is in [the changelog](CHANGELOG.md).

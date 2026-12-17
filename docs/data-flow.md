@@ -5,6 +5,10 @@ A standalone release review needs only the static files. A managed pilot additio
 ```mermaid
 flowchart LR
   file[Local JSON] --> preview[Preview and confirm]
+  preview --> planning[In-memory release portfolio]
+  local -->|Verify and copy selected inputs| planning
+  planning -->|One same-origin working copy| model
+  planning --> export[Unsigned JSON, CSV or printed brief]
   preview --> model[Browser evaluator]
   model --> local[(Local signed reviews)]
   key[(IndexedDB device key)] --> local
@@ -40,6 +44,12 @@ Use an approved retention period for each class before a live pilot. A due date 
 - A **source review** checks the underlying observation, its digest, representativeness and scope with its owner. Exercise data belongs in an isolated dataset. A person editing a file can mislabel its origin.
 
 The optional draft provider receives only disposition, failed requests, release limit, exposure and recovery duration. It selects the order of supported statements and a follow-up question. The service supplies numeric facts and references. A failure falls back to a local template. The model cannot modify eligibility or write a decision.
+
+## Portfolio and release handoff
+
+The command center starts with synthetic inputs. Loading a file or selecting **Verified decisions** creates a tab-local working portfolio. The selected release, capacity, objective, proposed plans and locks stay in memory. No local record is changed by running a simulation. JSON files include full inputs, including underlying evidence. A CSV contains release names, owners, estimates and status. A printed briefing includes owner actions. Close the working tab to discard its state and remove any exported files separately.
+
+Opening a release sends a structured copy to a new same-origin review tab. The sender checks the receiving window, page and origin. The receiver checks its opener and origin, validates the scenario and disconnects from its opener. The URL contains only a handoff marker. If the new window is blocked or the handshake times out, a scenario download is available. The portable command center only includes synthetic cases and explicit exports.
 
 ## Rehearse deletion and restoration
 

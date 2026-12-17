@@ -1,5 +1,14 @@
 # Changelog
 
+## [4.0.0] — 2026-12-17
+
+- Open the command center at the site root. The twin studio moves to `studio.html`. Existing scenario fragments still open in the studio.
+- Review up to 12 releases on a shared dependency map. Import full inputs or verified journal copies and compare current and proposed evidence.
+- Allocate engineering time under per-release and portfolio constraints. Compare coverage and failure reduction, lock releases, inspect the capacity curve and print an executive brief.
+- Stress-test recovery and failure rate together. Rehearse detection, rollback and recovery against the modeled release limit.
+- Run a portable command center from one offline HTML file or check release files in automation with a read-only CLI.
+- Keep the 3.0.0 release evaluator and signed record format unchanged.
+
 ## [3.1.0] — 2026-12-14
 
 - Open four synthetic exercises from one portable HTML file. The build checks the file against the source modules on every test run.

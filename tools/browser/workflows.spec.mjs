@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 
 test.beforeEach(async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/studio.html");
   await expect(page.locator("#profileState")).toHaveText("Ready");
 });
 
@@ -114,7 +114,7 @@ test("a portfolio restores its named profile, current twin and snapshot after re
 
 test("two tabs capturing snapshots keep both baselines", async ({ page, context }) => {
   const other = await context.newPage();
-  await other.goto("/");
+  await other.goto("/studio.html");
   await expect(other.locator("#profileState")).toHaveText("Ready");
   const tabs = [page, other];
   await Promise.all(tabs.map(async (tab, index) => {
