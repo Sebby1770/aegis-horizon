@@ -196,7 +196,7 @@ class ServerTests(Fixture):
         threading.Thread(target=static.serve_forever, args=(0.01,), daemon=True).start()
         self.addCleanup(static.server_close)
         self.addCleanup(static.shutdown)
-        allowed = ("/", "/review.html", "/src/review.js?v=3", "/managed/client.js",
+        allowed = ("/", "/review.html", "/studio.html", "/examples/command-center.html", "/src/review.js?v=3", "/managed/client.js",
                    "/examples/reliability.json", "/assets/aegis-mark.svg")
         denied = ("/.git/config", "/managed/teams.json", "/managed/server.py", "/managed/active.key",
                   "/src/../managed/client.js", "/src/%2e%2e/managed/client.js", "/src/", "/src/private.json")

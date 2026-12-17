@@ -1,3 +1,4 @@
+import { receiveWorkingReview } from "./review-handoff.js";
 import { createBriefing } from "./briefing.js";
 import { createRecoveryCurve } from "./recovery-curve.js";
 import { createWorkbench } from "./scenario-workbench.js";
@@ -492,6 +493,7 @@ $("briefDialog").addEventListener("close", checkFreshness);
 $("present").onclick = () => briefing.open();
 render();
 switchWorkspace();
+receiveWorkingReview(next => setScenario(next, true), notify);
 window.addEventListener("hashchange", switchWorkspace);
 new ResizeObserver(() => drawExposure(scenario, result)).observe($("path"));
 function checkFreshness() {

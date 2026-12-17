@@ -10,7 +10,8 @@ async function saveBrief(page) {
 }
 
 test("studio opens an offline briefing and previews stay private until applied", async ({ page, context }) => {
-  await page.goto("/");
+  await page.goto("/studio.html");
+  await page.getByRole("link", { name: "Command center" }).click();
   await page.getByRole("link", { name: "Present demo" }).click();
   const dialog = page.getByRole("dialog", { name: "Executive briefing" });
   await expect(dialog).toBeVisible();

@@ -250,6 +250,15 @@ footer { border-top: 1px solid var(--rule); margin-top: 42px; padding: 22px 0 34
   .plot-switch { gap: 10px; }
   .plot-switch button { padding-inline: 7px; }
 }
+@media (max-width: 960px) {
+  body:not(.command) .mast-inner { flex-wrap: wrap; padding-top: 10px; }
+  body:not(.command) .mast nav { order: 3; width: 100%; justify-content: flex-start; gap: 6px 19px; }
+  body:not(.command) .mast nav a { padding-block: 7px 10px; }
+}
+@media (max-width: 540px) {
+  body:not(.command) .mast nav { gap: 3px 12px; }
+  body:not(.command) .mast nav a { font-size: .78rem; }
+}
 
 .recovery-curve {
   min-width: 0;

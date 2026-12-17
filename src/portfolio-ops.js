@@ -84,7 +84,7 @@ export function searchHistory(history, query, filter) {
 
 // Maintain one physical line per action. Quoting alone does not stop a
 // spreadsheet from interpreting strings starting with formula operators.
-function csvCell(value) {
+export function csvCell(value) {
   const text = String(value).replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, " ");
   const unsafe = /^[\s\p{Cf}]*[=+@\-＝＋＠－]/u.test(text);
   return '"' + (unsafe ? "'" : "") + text.replaceAll('"', '""') + '"';

@@ -1,12 +1,13 @@
 {
   "name": "aegis-horizon",
-  "version": "3.1.0",
-  "description": "Local-first release risk reviews with scoped evidence, signed decisions and a cyber resilience twin studio.",
+  "version": "4.0.0",
+  "description": "Plan releases across services, rehearse rollback, verify scoped evidence and replay signed decisions locally.",
   "type": "module",
   "scripts": {
     "start": "python3 tools/serve.py",
-    "demo": "node tools/build-demo.mjs",
-    "test": "node tools/validate.mjs && node tools/build-demo.mjs --check && node --test tools/*.test.mjs",
+    "demo": "node tools/build-demo.mjs && node tools/build-command.mjs",
+    "check:releases": "node tools/check-releases.mjs",
+    "test": "node tools/validate.mjs && node tools/build-demo.mjs --check && node tools/build-command.mjs --check && node --test tools/*.test.mjs",
     "test:browser": "playwright test",
     "test:engines": "playwright test --config=playwright.engines.config.mjs"
   },

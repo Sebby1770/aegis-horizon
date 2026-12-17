@@ -1,0 +1,198 @@
+import { MODEL_VERSION, createScenario, evaluateScenario, timestamp, withMode, withRehearsal } from "./release-model.js";
+
+export const MAX_RELEASES = 12;
+export const MAX_DAYS = 6 * MAX_RELEASES; // At most one intervention per service, costing up to six days.
+const MAX_BYTES = 2_000_000;
+const KIND = "aegis-fleet";
+
+// A second service can use the same upstream system without sharing an error budget.
+// Each window covers 30 days at the given rate. The baseline policy allocates 25%.
+function exercise(asOf, { dependency, cohort, spent, proof, ...fields }) {
+  const s = createScenario(fields.mode, asOf);
+  return withRehearsal({
+    ...s, ...fields,
+    window: { ...s.window, requests: fields.rpm * 30 * 1440, spent },
+    sources: {
+      ...s.sources,
+      traffic: "Synthetic 30-day aggregate for " + fields.service,
+      scope: dependency + " dependency exercise",
+      failure: fields.failurePct + "% conditional fault assumption"
+    },
+    dependencies: [
+      { from: fields.service, to: dependency, required: true, shared: false, fallbackPct: 0, source: "Service catalog" },
+      { from: cohort, to: dependency, required: true, shared: true, fallbackPct: 0, source: "Cohort rehearsal" }
+    ]
+  }, asOf, proof);
+}
+
+export function createFleet(asOf) {
+  if (!timestamp(asOf)) throw new Error("Specify the exercise time with a timezone.");
+  return [
+    createScenario("shared", asOf),
+    exercise(asOf, {
+      service: "Checkout API", build: "cart-085", owner: "Commerce SRE", mode: "shared",
+      dependency: "Session service", cohort: "Saved carts",
+      rpm: 50000, rolloutPct: 5, sharedPct: 27, overlapPct: 2,
+      failurePct: 10, recoveryMin: 12, capacityDays: 4, spent: 984000
+    }),
+    exercise(asOf, {
+      service: "Card payments", build: "pay-142", owner: "Payments SRE", mode: "shared",
+      dependency: "Ledger API", cohort: "Recurring payments",
+      rpm: 80000, rolloutPct: 10, sharedPct: 45, overlapPct: 5,
+      failurePct: 15, recoveryMin: 10, capacityDays: 6, spent: 1656000
+    }),
+    exercise(asOf, {
+      service: "Funds transfer", build: "bank-037", owner: "Treasury SRE", mode: "isolated",
+      dependency: "Ledger API", cohort: "Scheduled transfers",
+      rpm: 20000, rolloutPct: 5, sharedPct: 27, overlapPct: 2,
+      failurePct: 20, recoveryMin: 20, capacityDays: 2, spent: 400000
+    }),
+    exercise(asOf, {
+      service: "Catalog search", build: "find-167", owner: "Search SRE", mode: "full",
+      dependency: "Product index", cohort: "Recommendations",
+      rpm: 200000, rolloutPct: 5, sharedPct: 25, overlapPct: 0,
+      failurePct: 10, recoveryMin: 15, capacityDays: 6, spent: 3040000
+    }),
+    exercise(asOf, {
+      service: "Mobile orders", build: "app-203", owner: "Mobile SRE", mode: "isolated",
+      dependency: "Product index", cohort: "Saved orders",
+      rpm: 60000, rolloutPct: 5, sharedPct: 32, overlapPct: 1,
+      failurePct: 25, recoveryMin: 8, capacityDays: 2, spent: 1260000, proof: "expired"
+    })
+  ];
+}
+
+function inspectFleet(scenarios, asOf) {
+  if (!Array.isArray(scenarios) || !scenarios.length || scenarios.length > MAX_RELEASES) {
+    throw new Error("Provide between 1 and " + MAX_RELEASES + " release scenarios.");
+  }
+  if (!timestamp(asOf)) throw new Error("Specify the evaluation time with a timezone.");
+  const seen = new Set();
+  const results = [];
+  for (const [i, s] of scenarios.entries()) {
+    const result = evaluateScenario(s, asOf);
+    if (result.issues.length) throw new Error("Release " + (i + 1) + " — " + result.issues[0]);
+    if (s.synthetic !== scenarios[0].synthetic || s.evidence.some(row => row.synthetic !== s.synthetic)) {
+      throw new Error("Keep synthetic exercises separate from operational releases and observations.");
+    }
+    const identity = [s.service, s.build, s.environment].map(value =>
+      value.normalize("NFKC").toLowerCase().replace(/\p{Cf}/gu, "").trim().replace(/\s+/g, " "));
+    if (identity.some(value => !value)) throw new Error("Provide a visible service, build and environment.");
+    const key = JSON.stringify(identity);
+    if (seen.has(key)) throw new Error("Duplicate release for " + s.service + " / " + s.build + " / " + s.environment + ".");
+    seen.add(key);
+    results.push(result);
+  }
+  return results;
+}
+
+export function validateFleet(scenarios, asOf) {
+  inspectFleet(scenarios, asOf);
+  if (new TextEncoder().encode(JSON.stringify(envelope(scenarios), null, 2)).length > MAX_BYTES) {
+    throw new Error("The release bundle exceeds 2 MB. Keep fewer releases or observations.");
+  }
+  return scenarios;
+}
+
+function envelope(scenarios) {
+  return { kind: KIND, version: 1, model: MODEL_VERSION, scenarios };
+}
+
+// Export only inputs. Validate the shape against the most recent completed
+// window without adding a system clock to the pure file format.
+export function fleetFile(scenarios) {
+  const asOf = Array.isArray(scenarios) && scenarios.length <= MAX_RELEASES
+    ? scenarios.map(s => s?.window?.end).filter(timestamp).sort((a, b) => Date.parse(b) - Date.parse(a))[0]
+    : undefined;
+  return envelope(structuredClone(validateFleet(scenarios, asOf)));
+}
+
+export function readFleet(file, asOf) {
+  if (!file || typeof file !== "object" || Array.isArray(file) || Object.keys(file).length !== 4 ||
+      !["kind", "version", "model", "scenarios"].every(key => Object.hasOwn(file, key)) ||
+      file.kind !== KIND || file.version !== 1 || file.model !== MODEL_VERSION) {
+    throw new Error("Expected a version 1 release bundle for model " + MODEL_VERSION + ".");
+  }
+  return structuredClone(validateFleet(file.scenarios, asOf));
+}
+
+export function withinLimit(result) {
+  return result.status !== "defer" && result.cap > 0 && result.impact !== null && result.impact <= result.cap;
+}
+
+function choicesFor(scenario, result, locked) {
+  const choices = [{
+    scenario, result, proposed: scenario, projected: result,
+    option: result.options[0] ?? { id: "current", label: "Deferred", days: 0 }
+  }];
+  if (locked) return choices;
+  for (const option of result.options) {
+    // An intervention may still be over budget. Keep it in the comparison
+    // if there is capacity for it, and leave the projected hold visible.
+    if (!option.days || option.days > scenario.capacityDays || option.impact >= result.impact) continue;
+    const isolate = option.id === "isolate" || option.id === "both";
+    if (isolate && !scenario.rolloutPct) continue;
+    const next = isolate ? withMode(scenario, "isolated") : scenario;
+    const proposed = { ...next, recoveryMin: option.recoveryMin };
+    // Never manufacture a faster rehearsal or refresh expired evidence.
+    const projected = evaluateScenario(proposed, result.asOf);
+    if (projected.issues.length) continue;
+    choices.push({ scenario, result, proposed, projected, option });
+  }
+  return choices;
+}
+
+function better(a, b, objective) {
+  if (!b) return true;
+  const moreWithin = a.within - b.within;
+  const lessImpact = b.impact - a.impact;
+  const score = objective === "limits" ? moreWithin || lessImpact : lessImpact || moreWithin;
+  return score ? score > 0 : a.used < b.used;
+}
+
+// A multiple-choice knapsack. Prefixes are independent because shared paths
+// identify co-exposure without establishing how requests overlap across services.
+// Each individual estimate is rounded up by the evaluator. Even 12 cases at
+// 1e9 requests/min for 525600 minutes sum to less than MAX_SAFE_INTEGER.
+export function planFleet(scenarios, asOf, { days = 8, objective = "limits", locked = [] } = {}) {
+  const results = inspectFleet(scenarios, asOf);
+  if (!Number.isInteger(days) || days < 0 || days > MAX_DAYS) {
+    throw new Error("Choose a whole number of engineer-days from 0 to " + MAX_DAYS + ".");
+  }
+  if (objective !== "limits" && objective !== "impact") throw new Error("Unknown planning objective.");
+  if (!Array.isArray(locked) || new Set(locked).size !== locked.length ||
+      locked.some(index => !Number.isInteger(index) || index < 0 || index >= scenarios.length)) {
+    throw new Error("Choose valid release indices to lock, each at most once.");
+  }
+  let best = Array.from({ length: MAX_DAYS + 1 }, () => ({ used: 0, impact: 0, within: 0, rows: [] }));
+  for (const [index, scenario] of scenarios.entries()) {
+    const choices = choicesFor(scenario, results[index], locked.includes(index));
+    best = best.map((_, budget) => {
+      let winner;
+      for (const row of choices) {
+        const prefix = best[budget - row.option.days];
+        if (!prefix) continue;
+        const next = {
+          used: prefix.used + row.option.days,
+          impact: prefix.impact + row.projected.impact,
+          within: prefix.within + Number(withinLimit(row.projected)),
+          rows: [...prefix.rows, row]
+        };
+        if (better(next, winner, objective)) winner = next;
+      }
+      return winner;
+    });
+  }
+  const selected = best[days];
+  return {
+    rows: selected.rows,
+    daysUsed: selected.used,
+    totals: {
+      before: best[0].impact, after: selected.impact,
+      withinBefore: best[0].within, withinAfter: selected.within,
+      eligibleBefore: results.filter(r => r.status === "eligible").length,
+      eligibleAfter: selected.rows.filter(r => r.projected.status === "eligible").length
+    },
+    frontier: best.map(({ impact, within }, days) => ({ days, impact, within }))
+  };
+}

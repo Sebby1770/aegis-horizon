@@ -1,0 +1,55 @@
+import { test, expect } from "@playwright/test";
+
+test("rehearsing a faster response compares failures without certifying the new timing", async ({ page, context }) => {
+  await page.goto("/#replay");
+  const panel = page.locator("#replay");
+  const status = panel.locator(".rr-outcome");
+  const press = name => panel.getByRole("button", { name, exact: true }).click();
+  await expect(status).toContainText("120,000 failures");
+  await context.setOffline(true);
+  await panel.getByRole("button", { name: /^Detected/ }).click();
+  await expect(panel.locator(".rr-count")).toHaveText("24,000");
+  await press("Roll back here");
+  await expect(status).toContainText("48,000 failures");
+  await expect(status).toContainText("72,000 fewer");
+  await expect(status).toContainText("3,000 over limit");
+  await press("Test budget limit");
+  await expect(status).toContainText("45,000 failures");
+  await expect(status).toContainText("Hold the rollout");
+  await expect(status).toContainText("Recovery evidence needs review");
+  await expect(panel.getByRole("slider", { name: "Detection delay" })).toHaveValue("2.625");
+  await expect(panel.getByRole("button", { name: "Test budget limit" })).toBeDisabled();
+  const scrub = panel.getByRole("slider", { name: /Replay time/ });
+  await scrub.press("Home");
+  await expect(panel.locator(".rr-phase")).toHaveText("Ramp");
+  await expect(panel.locator(".rr-count")).toHaveText("0");
+  await scrub.press("End");
+  await expect(panel.locator(".rr-count")).toHaveText("45,000");
+  await press("Reset timing");
+  await expect(status).toContainText("120,000 failures");
+  await expect(panel.locator(".rr-clock")).toHaveText("T+15 min");
+  await panel.getByRole("slider", { name: "Wait after detection" }).press("Home");
+  await expect(status).toContainText("48,000 failures");
+  await expect.poll(() => panel.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+});
+
+test("playback can be paused, stopped on tab change and restarted for another service", async ({ page }) => {
+  await page.goto("/#replay");
+  const panel = page.locator("#replay");
+  const play = panel.getByRole("button", { name: "Play", exact: true });
+  await play.click();
+  const pause = panel.getByRole("button", { name: "Pause", exact: true });
+  await expect(pause).toBeVisible();
+  await pause.click();
+  await expect(play).toBeVisible();
+  await panel.getByRole("button", { name: "Roll back at detection" }).click();
+  await expect(panel.locator(".rr-outcome")).toContainText("48,000 failures");
+  await play.click();
+  await page.getByRole("link", { name: "Overview", exact: true }).click();
+  await expect(panel).toBeHidden();
+  await page.getByRole("link", { name: "Rollout replay" }).click();
+  await expect(play).toBeVisible();
+  await page.locator("#servicePicker").selectOption({ index: 1 });
+  await page.locator("#servicePicker").selectOption({ index: 0 });
+  await expect(panel.locator(".rr-outcome")).toContainText("120,000 failures");
+});

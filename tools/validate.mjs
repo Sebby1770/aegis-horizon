@@ -4,7 +4,19 @@ import { controlWeights, horizonProfiles, lenses, missions } from "../src/data.j
 import { decodeScenario, encodeScenario } from "../src/share.js";
 
 const requiredFiles = [
+  "studio.html",
   "index.html",
+  "src/command.js",
+  "src/command.css",
+  "src/fleet-model.js",
+  "src/decision-map.js",
+  "src/command-plan.js",
+  "src/command-files.js",
+  "src/review-handoff.js",
+  "src/rollout-replay.js",
+  "src/rollout-replay.css",
+  "src/assurance-lab.js",
+  "src/assurance-lab.css",
   "review.html",
   "src/review.js",
   "src/review.css",
@@ -28,6 +40,7 @@ const requiredFiles = [
   "src/studio-planner.js",
   "managed/client.js",
   "managed/client.css",
+  "examples/fleet.json",
   "examples/service.json",
   "examples/policy.json",
   "examples/reliability.json",
@@ -132,40 +145,44 @@ async function main() {
   const files = await Promise.all(requiredFiles.map((path) => readFile(path, "utf8").then((content) => [path, content])));
   const byPath = Object.fromEntries(files);
 
-  await assert(byPath["index.html"].includes("src/app.js"), "index.html must load the app module");
-  await assert(byPath["index.html"].includes("src/styles.css"), "index.html must load the stylesheet");
-  await assert(!/https?:\/\//.test(byPath["index.html"]), "index.html should not depend on remote assets");
+  await assert(byPath["studio.html"].includes("src/app.js"), "studio.html must load the app module");
+  await assert(byPath["studio.html"].includes("src/styles.css"), "studio.html must load the stylesheet");
+  await assert(!/https?:\/\//.test(byPath["studio.html"]), "studio.html should not depend on remote assets");
 
-  await assert(byPath["index.html"].includes("review.html"), "studio must link to release reviews");
-  await assert(byPath["index.html"].includes("./review.html#brief"), "studio must link to the executive demo");
+  await assert(byPath["studio.html"].includes("review.html"), "studio must link to release reviews");
+  await assert(byPath["index.html"].includes("./review.html#brief"), "command center must link to the executive demo");
   for (const path of ["src/review.js", "src/review.css", "managed/client.css",
     "src/briefing.css", "src/recovery-curve.css", "src/portfolio-ops.css", "src/scenario-workbench.css"]) {
     await assert(byPath["review.html"].includes(path), "missing release asset " + path);
   }
+  for (const path of ["src/command.js", "src/command.css", "./studio.html", "./review.html"]) {
+    await assert(byPath["index.html"].includes(path), "missing command center asset or workspace " + path);
+  }
+  await assert(!/https?:\/\//.test(byPath["index.html"]), "the command center has no remote dependencies");
   // Named profiles + portfolio import/export controls
-  await assert(byPath["index.html"].includes('id="profileNameInput"'), "profile name input required");
-  await assert(byPath["index.html"].includes('id="saveAsProfileButton"'), "Save As profile button required");
-  await assert(byPath["index.html"].includes('id="profileList"'), "saved profiles list required");
-  await assert(byPath["index.html"].includes('id="exportPortfolioButton"'), "export portfolio button required");
-  await assert(byPath["index.html"].includes('id="importPortfolioButton"'), "import portfolio button required");
-  await assert(byPath["index.html"].includes('id="importPortfolioInput"'), "import portfolio file input required");
+  await assert(byPath["studio.html"].includes('id="profileNameInput"'), "profile name input required");
+  await assert(byPath["studio.html"].includes('id="saveAsProfileButton"'), "Save As profile button required");
+  await assert(byPath["studio.html"].includes('id="profileList"'), "saved profiles list required");
+  await assert(byPath["studio.html"].includes('id="exportPortfolioButton"'), "export portfolio button required");
+  await assert(byPath["studio.html"].includes('id="importPortfolioButton"'), "import portfolio button required");
+  await assert(byPath["studio.html"].includes('id="importPortfolioInput"'), "import portfolio file input required");
 
   // Snapshots + compare
-  await assert(byPath["index.html"].includes('id="captureSnapshotButton"'), "snapshot capture button required");
-  await assert(byPath["index.html"].includes('id="compareSnapshotsButton"'), "compare snapshots button required");
-  await assert(byPath["index.html"].includes('id="compareModal"'), "compare modal required");
-  await assert(byPath["index.html"].includes('id="snapshotList"'), "snapshot list required");
+  await assert(byPath["studio.html"].includes('id="captureSnapshotButton"'), "snapshot capture button required");
+  await assert(byPath["studio.html"].includes('id="compareSnapshotsButton"'), "compare snapshots button required");
+  await assert(byPath["studio.html"].includes('id="compareModal"'), "compare modal required");
+  await assert(byPath["studio.html"].includes('id="snapshotList"'), "snapshot list required");
 
   // Print report
-  await assert(byPath["index.html"].includes('id="printReportButton"'), "print report button required");
-  await assert(byPath["index.html"].includes('id="printReport"'), "print report article required");
-  await assert(byPath["index.html"].includes('id="printDigest"'), "print digest field required");
+  await assert(byPath["studio.html"].includes('id="printReportButton"'), "print report button required");
+  await assert(byPath["studio.html"].includes('id="printReport"'), "print report article required");
+  await assert(byPath["studio.html"].includes('id="printDigest"'), "print digest field required");
 
   // Rehearsal stepper + CSV
-  await assert(byPath["index.html"].includes('id="rehearseButton"'), "rehearse button required");
-  await assert(byPath["index.html"].includes('id="nextBeatButton"'), "next beat button required");
-  await assert(byPath["index.html"].includes('id="resetRehearsalButton"'), "reset rehearsal button required");
-  await assert(byPath["index.html"].includes('id="csvExportButton"'), "CSV export button required");
+  await assert(byPath["studio.html"].includes('id="rehearseButton"'), "rehearse button required");
+  await assert(byPath["studio.html"].includes('id="nextBeatButton"'), "next beat button required");
+  await assert(byPath["studio.html"].includes('id="resetRehearsalButton"'), "reset rehearsal button required");
+  await assert(byPath["studio.html"].includes('id="csvExportButton"'), "CSV export button required");
   await assert(byPath["src/app.js"].includes("rehearsalStep"), "app.js must track rehearsalStep");
   await assert(byPath["src/app.js"].includes("nextRehearsalBeat"), "app.js must advance rehearsal beats");
   await assert(byPath["src/app.js"].includes("exportPacketCsv"), "app.js must export CSV packets");
@@ -179,21 +196,21 @@ async function main() {
   await assert(byPath["src/app.js"].includes('event.key === "s"'), "app.js must bind S for sign");
 
   // Sweep / mission compare / markdown / heatmap / help
-  await assert(byPath["index.html"].includes('id="sweepButton"'), "sweep button required");
-  await assert(byPath["index.html"].includes('id="sweepModal"'), "sweep modal required");
-  await assert(byPath["index.html"].includes('id="sweepTable"'), "sweep table required");
-  await assert(byPath["index.html"].includes('id="gapsButton"'), "gapsButton exists");
-  await assert(byPath["index.html"].includes('id="gapsModal"'), "gaps modal required");
-  await assert(byPath["index.html"].includes('id="gapsTable"'), "gaps table required");
-  await assert(byPath["index.html"].includes('id="adviceList"'), "advice list required");
-  await assert(byPath["index.html"].includes('id="compareMissionsButton"'), "compare missions button required");
-  await assert(byPath["index.html"].includes('id="missionCompareModal"'), "mission compare modal required");
-  await assert(byPath["index.html"].includes('id="missionCompareSelectA"'), "mission compare select A required");
-  await assert(byPath["index.html"].includes('id="missionCompareSelectB"'), "mission compare select B required");
-  await assert(byPath["index.html"].includes('id="markdownExportButton"'), "markdown export button required");
-  await assert(byPath["index.html"].includes('id="heatToggle"'), "heat toggle required");
-  await assert(byPath["index.html"].includes('id="helpOverlay"'), "help overlay required");
-  await assert(byPath["index.html"].includes('id="helpButton"'), "help button required");
+  await assert(byPath["studio.html"].includes('id="sweepButton"'), "sweep button required");
+  await assert(byPath["studio.html"].includes('id="sweepModal"'), "sweep modal required");
+  await assert(byPath["studio.html"].includes('id="sweepTable"'), "sweep table required");
+  await assert(byPath["studio.html"].includes('id="gapsButton"'), "gapsButton exists");
+  await assert(byPath["studio.html"].includes('id="gapsModal"'), "gaps modal required");
+  await assert(byPath["studio.html"].includes('id="gapsTable"'), "gaps table required");
+  await assert(byPath["studio.html"].includes('id="adviceList"'), "advice list required");
+  await assert(byPath["studio.html"].includes('id="compareMissionsButton"'), "compare missions button required");
+  await assert(byPath["studio.html"].includes('id="missionCompareModal"'), "mission compare modal required");
+  await assert(byPath["studio.html"].includes('id="missionCompareSelectA"'), "mission compare select A required");
+  await assert(byPath["studio.html"].includes('id="missionCompareSelectB"'), "mission compare select B required");
+  await assert(byPath["studio.html"].includes('id="markdownExportButton"'), "markdown export button required");
+  await assert(byPath["studio.html"].includes('id="heatToggle"'), "heat toggle required");
+  await assert(byPath["studio.html"].includes('id="helpOverlay"'), "help overlay required");
+  await assert(byPath["studio.html"].includes('id="helpButton"'), "help button required");
   await assert(byPath["src/app.js"].includes("state.heat"), "app.js must track heat flag");
   await assert(byPath["src/app.js"].includes("pressureSweep"), "app.js must call pressureSweep");
   await assert(byPath["src/app.js"].includes("packetMarkdown"), "app.js must call packetMarkdown");
@@ -212,14 +229,14 @@ async function main() {
   await assert(byPath["src/app.js"].includes("dominantPressure"), "app.js must call dominantPressure");
   await assert(byPath["src/app.js"].includes("isolatedNodes"), "app.js must call isolatedNodes");
   await assert(byPath["src/app.js"].includes("openGapsModal"), "app.js must open the Gaps panel");
-  await assert(byPath["index.html"].includes('id="horizonStrip"'), "horizon strip required");
-  await assert(byPath["index.html"].includes('id="boardBlurb"'), "board blurb required");
-  await assert(byPath["index.html"].includes('id="horizonDrop"'), "horizon drop required");
-  await assert(byPath["index.html"].includes('id="continuityDrop"'), "continuity drop required");
-  await assert(byPath["index.html"].includes('id="dominantPressure"'), "dominant pressure required");
-  await assert(byPath["index.html"].includes('id="csfPanel"'), "csfPanel required");
-  await assert(byPath["index.html"].includes('id="playbookList"'), "playbookList required");
-  await assert(byPath["index.html"].includes('id="signPacketButton"'), "sign button required");
+  await assert(byPath["studio.html"].includes('id="horizonStrip"'), "horizon strip required");
+  await assert(byPath["studio.html"].includes('id="boardBlurb"'), "board blurb required");
+  await assert(byPath["studio.html"].includes('id="horizonDrop"'), "horizon drop required");
+  await assert(byPath["studio.html"].includes('id="continuityDrop"'), "continuity drop required");
+  await assert(byPath["studio.html"].includes('id="dominantPressure"'), "dominant pressure required");
+  await assert(byPath["studio.html"].includes('id="csfPanel"'), "csfPanel required");
+  await assert(byPath["studio.html"].includes('id="playbookList"'), "playbookList required");
+  await assert(byPath["studio.html"].includes('id="signPacketButton"'), "sign button required");
   await assert(byPath["src/app.js"].includes("csfFunctions"), "app.js must call csfFunctions");
   await assert(byPath["src/app.js"].includes("resilienceIndex"), "app.js must call resilienceIndex");
   await assert(byPath["src/app.js"].includes("playbookBeats"), "app.js must call playbookBeats");
@@ -304,7 +321,7 @@ async function main() {
   await assert(byPath["src/styles.css"].includes("is-worst-flip"), "worst-flip row styles required");
 
   // The demo, service packs and all local modules must ship together.
-  for (const page of ["review.html", "index.html"]) {
+  for (const page of ["review.html", "studio.html", "index.html"]) {
     const ids = [...byPath[page].matchAll(/\bid="([^"]+)"/g)].map(match => match[1]);
     await assert(new Set(ids).size === ids.length, page + " contains duplicate IDs");
   }
@@ -318,16 +335,16 @@ async function main() {
   await assert(byPath["src/score.js"].includes("export function redundancyScore"), "score.js must export redundancyScore");
   await assert(byPath["src/app.js"].includes("redundancyScore"), "app.js must call redundancyScore");
   await assert(byPath["CHANGELOG.md"].includes("[2.2.0]"), "CHANGELOG must include 2.2.0");
-  await assert(byPath["index.html"].includes('id="faultPanel"'), "fault panel required");
+  await assert(byPath["studio.html"].includes('id="faultPanel"'), "fault panel required");
   await assert(byPath["src/app.js"].includes("faultSummary"), "app.js must call faultSummary");
   await assert(byPath["src/score.js"].includes("export function articulationPoints"), "score.js must export articulationPoints");
   await assert(byPath["src/score.js"].includes("export function crownReach"), "score.js must export crownReach");
   await assert(byPath["src/score.js"].includes("export function blastRadius"), "score.js must export blastRadius");
   await assert(byPath["src/score.js"].includes("export function faultSummary"), "score.js must export faultSummary");
-  await assert(byPath["index.html"].includes('id="missionSearch"'), "mission search required");
-  await assert(byPath["index.html"].includes('id="signStatus"'), "sign status pill required");
-  await assert(byPath["index.html"].includes('id="utcClock"'), "utc clock required");
-  await assert(byPath["index.html"].includes('id="watchList"'), "watch list required");
+  await assert(byPath["studio.html"].includes('id="missionSearch"'), "mission search required");
+  await assert(byPath["studio.html"].includes('id="signStatus"'), "sign status pill required");
+  await assert(byPath["studio.html"].includes('id="utcClock"'), "utc clock required");
+  await assert(byPath["studio.html"].includes('id="watchList"'), "watch list required");
   await assert(byPath["src/app.js"].includes("missionQuery"), "app.js must filter missions");
   await assert(byPath["src/score.js"].includes("export function watchItems"), "score.js must export watchItems");
   await assert(byPath["README.md"].includes("https://sebby1770.github.io/aegis-horizon/"), "README must document Pages URL");
