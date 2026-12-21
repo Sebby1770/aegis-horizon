@@ -296,7 +296,7 @@ function assessEvidence(s, now, exposurePct) {
 const SCALE = 1_000_000n;
 const PERCENT = 100n * SCALE;
 const scaled = value => BigInt(Math.round(value * Number(SCALE)));
-function impactCount(s, exposurePct, minutes) {
+export function impactCount(s, exposurePct, minutes) {
   const numerator = scaled(s.rpm) * scaled(exposurePct) * scaled(s.failurePct) * scaled(minutes);
   const denominator = SCALE * SCALE * PERCENT * PERCENT;
   return Number((numerator + denominator - 1n) / denominator);

@@ -1,0 +1,116 @@
+import { expect, test } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import { createFleet } from "../../src/fleet-model.js";
+import { readSession } from "../../src/strategy.js";
+
+const stamp = "2026-12-21T00:00:00Z";
+const section = (page, id) => page.locator('.room-nav [href="#' + id + '"]').click();
+const json = data => ({ name: "session.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(data)) });
+
+test("compare strategies, meet goals, swap, save and restore the smallest matching budget", async ({ page, context }) => {
+  await page.clock.setFixedTime(new Date(stamp));
+  await page.goto("/#compare");
+  await expect(page.locator("#baselineCard")).toContainText("180,000");
+  await context.setOffline(true);
+  await expect(page.locator("#candidateCard")).toContainText("355,000");
+  await expect(page.locator("#candidateCard")).toContainText("5 / 6 eligible");
+  await expect(page.locator(".target-result")).toContainText("12 engineer-days");
+  await page.locator("#goalEligible").fill("6");
+  await expect(page.locator(".target-result")).toContainText("No strategy");
+  await page.locator("#goalEligible").fill("5");
+  await page.locator("#tryBudget").click();
+  await expect(page.locator("#candidateCard")).toContainText("70,000");
+  await page.locator("#useCandidate").click();
+  await expect(page.locator("#baselineCard")).toContainText("70,000");
+  await expect(page.locator("#candidateCard")).toContainText("180,000");
+  await page.locator("#compare summary").click();
+  await page.locator(".comparison-locks input").first().check();
+  await expect(page.locator(".target-result")).toContainText("No strategy");
+  await page.locator("#openExport").click();
+  const saved = page.waitForEvent("download");
+  await page.locator("#saveSession").click();
+  const file = await saved;
+  const data = JSON.parse(await readFile(await file.path(), "utf8"));
+  expect(readSession(data, stamp).settings.days).toEqual(12);
+  expect(data.comparison.locked).toEqual([0]);
+  expect(Object.keys(data)).not.toContain("totals");
+  await page.keyboard.press("Escape");
+  await section(page, "allocation");
+  await page.getByRole("button", { name: "Reset plan" }).click();
+  await page.locator("#loadData").click();
+  await page.locator("#fleetFiles").setInputFiles(json({ ...data, signed: true }));
+  await expect(page.locator("#confirmLoad")).toBeDisabled();
+  await expect(page.locator("#previewArea")).toContainText("Expected a complete");
+  await page.locator("#fleetFiles").setInputFiles(json(data));
+  await expect(page.locator("#previewArea")).toContainText("Restore planning session");
+  await expect(page.locator("#previewArea input").first()).toBeDisabled();
+  await page.locator("#confirmLoad").click();
+  await section(page, "compare");
+  await expect(page.locator("#baselineCard")).toContainText("70,000");
+  await expect(page.locator("#candidateCard")).toContainText("1 locked");
+  await section(page, "waves");
+  await page.locator("#showPlan").click();
+  await expect(page.locator(".lw-summary")).toContainText("5 / 6 scheduled");
+  expect(await page.evaluate(() => Object.keys(localStorage))).toHaveLength(0);
+});
+
+test("the presentation works offline and opens the right proposal workspace", async ({ page, context }) => {
+  await context.setOffline(true);
+  await page.goto(new URL("../../examples/command-center.html", import.meta.url).href);
+  await page.locator("#presentMeeting").click();
+  const visible = page.locator("#meeting article:visible");
+  await expect(visible).toContainText("328,000 fewer");
+  await page.keyboard.press("ArrowRight");
+  await expect(visible).toContainText("355,000");
+  await page.keyboard.press("ArrowRight");
+  await expect(visible).toContainText("3 held for evidence");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await expect(visible).toContainText("3 of 6");
+  await page.keyboard.press("ArrowLeft");
+  await expect(visible).toContainText("59,050");
+  await page.getByRole("button", { name: "Open Incident room" }).click();
+  await expect(page.locator("#meeting")).toBeHidden();
+  await expect(page.locator("#showPlan")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#incident")).toContainText("104,930");
+  await section(page, "compare");
+  await page.locator("#tryBudget").click();
+  await page.locator("#useCandidate").click();
+  await page.locator("#presentPortfolio").click();
+  await expect(page.locator("#briefPaper")).toContainText("438,000 fewer");
+});
+
+test("the finder routes keyboard input to the selected release and preserves the current plan", async ({ page }) => {
+  await page.goto("/#allocation");
+  await page.locator('[data-objective="review"]').click();
+  await expect(page.locator(".plan-measures")).toContainText("5 / 6");
+  await page.keyboard.press("Control+k");
+  await page.locator("#jumpInput").fill("pay-142");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#selectedRelease h2")).toHaveText("Card payments");
+  await page.locator("#showPlan").click();
+  await expect(page.locator("#summaryStats")).toContainText("355,000");
+  await page.keyboard.press("Control+k");
+  await page.locator("#jumpInput").fill("launch");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".lw-summary")).toContainText("5 / 6 scheduled");
+});
+
+test("the eligibility of an alternate plan is refreshed even when the working plan is unchanged", async ({ page }) => {
+  const [s] = createFleet(stamp);
+  s.synthetic = false;
+  s.rpm = 1;
+  s.failurePct = .1;
+  s.evidence = s.evidence.map(e => ({ ...e, synthetic: false, mode: "isolated", value: e.claim === "scope" ? 5 : e.value,
+    digest: "a".repeat(64), expiresAt: "2026-12-21T00:00:10Z" }));
+  await page.clock.install({ time: new Date(stamp) });
+  await page.goto("/");
+  await page.locator("#loadData").click();
+  await page.locator("#fleetFiles").setInputFiles(json(s));
+  await page.locator("#confirmLoad").click();
+  await section(page, "compare");
+  await expect(page.locator("#candidateCard")).toContainText("1 / 1 eligible");
+  await page.clock.fastForward(31000);
+  await expect(page.locator("#candidateCard")).toContainText("0 / 1 eligible");
+});

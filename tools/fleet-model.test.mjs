@@ -123,30 +123,34 @@ function enumerate(cases, locked) {
     }
     return choices.filter(([cost]) => cost <= s.capacityDays).map(([cost, next]) => {
       const r = evaluateScenario(next, time);
-      return { cost, count: r.impact, fits: next.mode !== "defer" && r.cap > 0 && r.headroom >= 0 ? 1 : 0 };
+      return { cost, eligible: Number(r.status === "eligible"), count: r.impact, fits: next.mode !== "defer" && r.cap > 0 && r.headroom >= 0 ? 1 : 0 };
     });
   });
   return menus.reduce((prefixes, menu) => prefixes.flatMap(prefix => menu.map(option => ({
-    days: prefix.days + option.cost, impact: prefix.impact + option.count, within: prefix.within + option.fits
-  }))), [{ days: 0, impact: 0, within: 0 }]);
+    days: prefix.days + option.cost, eligible: prefix.eligible + option.eligible, impact: prefix.impact + option.count, within: prefix.within + option.fits
+  }))), [{ days: 0, impact: 0, within: 0, eligible: 0 }]);
 }
 
-test("both objectives match an independent exhaustive search at every capacity", () => {
+test("all objectives match an independent exhaustive search at every capacity", () => {
   const cases = createFleet(time);
   for (const locked of [[], [0, 2]]) {
     const combinations = enumerate(cases, locked);
-    for (const objective of ["limits", "impact"]) {
-      combinations.sort((a, b) => objective === "limits"
+    for (const objective of ["limits", "impact", "review"]) {
+      combinations.sort((a, b) => objective === "review"
+        ? b.eligible - a.eligible || b.within - a.within || a.impact - b.impact || a.days - b.days
+        : objective === "limits"
         ? b.within - a.within || a.impact - b.impact || a.days - b.days
         : a.impact - b.impact || b.within - a.within || a.days - b.days);
       const plan = planFleet(cases, time, { objective, locked });
       assert.equal(plan.frontier.length, MAX_DAYS + 1);
       for (let days = 0; days <= MAX_DAYS; days++) {
         const optimal = combinations.find(option => option.days <= days);
-        assert.deepEqual(plan.frontier[days], { ...optimal, days });
+        const { eligible, ...expected } = optimal;
+        assert.deepEqual(plan.frontier[days], { ...expected, days });
+        if (objective === "review") assert.equal(plan.outcomes[days].eligible, eligible);
         if (days <= 25 || days === MAX_DAYS) {
           const result = planFleet(cases, time, { days, objective, locked });
-          assert.deepEqual({ impact: result.totals.after, within: result.totals.withinAfter, days: result.daysUsed }, optimal);
+          assert.deepEqual({ impact: result.totals.after, within: result.totals.withinAfter, days: result.daysUsed }, expected);
           assert.equal(result.daysUsed, result.rows.reduce((sum, row) => sum + row.option.days, 0));
         }
       }

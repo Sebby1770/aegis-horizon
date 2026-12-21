@@ -1,7 +1,7 @@
 import { $, button, details, element, modes, num, range, table, when } from "./review-view.js";
-import { MAX_DAYS, planFleet, withinLimit } from "./fleet-model.js";
+import { MAX_DAYS, objectives, planFleet, withinLimit } from "./fleet-model.js";
 
-const objectives = { limits: "Meet more limits", impact: "Reduce failures" };
+
 const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumSignificantDigits: 3 });
 const failures = result => range(result.impactMin, result.impact);
 const status = { hold: "Hold", eligible: "Eligible", defer: "Deferred" };
@@ -26,23 +26,26 @@ function describe(row) {
   if (scenario.recoveryMin !== proposed.recoveryMin) changes.push(num(proposed.recoveryMin) + " min recovery");
   return changes.length ? changes.join(" · ") : option.label;
 }
-function alternative(plan, settings) {
-  return planFleet(plan.rows.map(row => row.scenario), plan.rows[0].result.asOf, {
-    ...settings, objective: settings.objective === "limits" ? "impact" : "limits"
-  });
+function alternatives(plan, settings) {
+  return Object.fromEntries(Object.keys(objectives).map(objective => [objective,
+    objective === settings.objective ? plan :
+      planFleet(plan.rows.map(row => row.scenario), plan.rows[0].result.asOf, { ...settings, objective })
+  ]));
 }
 
-function synopsis(plan, other, settings) {
-  const a = plan.totals, b = other.totals;
-  const diff = a.withinAfter - b.withinAfter;
-  const impact = Math.abs(a.after - b.after);
-  if (!diff && !impact) return "Both objectives give the same totals at this capacity.";
-  const count = plan.rows.length;
-  const coverage = b.withinAfter + " of " + count + " releases within budget";
-  if (diff > 0) return "Switching to Reduce failures would avoid another " + num(impact) +
-    " modeled failures and leave " + coverage + ".";
-  return "Switching to Meet more limits would put " + coverage + " at the cost of " +
-    num(impact) + " additional modeled failures.";
+function synopsis(plans, settings) {
+  const best = plans.review.totals;
+  const min = plans.impact.totals;
+  const current = plans[settings.objective].totals;
+  const delta = best.eligibleAfter - current.eligibleAfter;
+  if (delta > 0) return "Prioritize review would make " + delta + " more eligible, with " + num(best.after) +
+    " modeled failures and " + best.withinAfter + " within limit.";
+  if (min.after < current.after) return "Reduce failures would cut another " + num(current.after - min.after) +
+    " modeled failures, with " + min.eligibleAfter + " eligible and " + min.withinAfter + " within limit.";
+  const limits = plans.limits.totals;
+  return limits.withinAfter > current.withinAfter ? "Meet more limits would cover " + limits.withinAfter +
+    " releases at " + num(limits.after) + " modeled failures." :
+    "This plan achieves the best eligible count, coverage and modeled failure total at this budget.";
 }
 
 function svg(tag, attributes, label) {
@@ -52,19 +55,19 @@ function svg(tag, attributes, label) {
   return el;
 }
 
-function chart(container, plan, other, settings) {
+function chart(container, plans, settings) {
+  const plan = plans[settings.objective];
   const width = container.clientWidth;
   if (!width) return;
   const height = 216;
   const left = 53, right = width - 22, bottom = height - 27, top = 14;
   const peak = Math.max(1, plan.totals.before);
-  const limit = Math.max(settings.days, lastChange(plan), lastChange(other), 8);
+  const limit = Math.max(settings.days, ...Object.values(plans).map(lastChange), 8);
   const x = i => left + (right - left) * i / limit;
   const y = n => bottom - (bottom - top) * n / peak;
   const plot = svg("svg", { width: "100%", height, role: "img",
     "aria-label": "Modeled failed requests by available engineer-days. At " + settings.days +
-      " days, meeting more limits gives " + num((settings.objective === "limits" ? plan : other).totals.after) +
-      " failures, reducing failures gives " + num((settings.objective === "impact" ? plan : other).totals.after) + "." });
+      " days. " + Object.entries(plans).map(([key, p]) => objectives[key] + " " + num(p.totals.after)).join(", ") });
   for (let i = 0; i <= 4; i++) {
     const value = Math.round(i / 4 * peak);
     plot.append(svg("line", { x1: left, x2: right, y1: y(value), y2: y(value), stroke: "#2b3b4d" }),
@@ -86,14 +89,16 @@ function chart(container, plan, other, settings) {
   }
   plot.append(svg("line", { x1: x(settings.days), x2: x(settings.days), y1: top, y2: bottom,
     stroke: "#b0becd", "stroke-dasharray": "3 5" }));
-  line(other.frontier, "#7edfff", false);
+  const secondary = Object.keys(plans).filter(key => key !== settings.objective);
+  line(plans[secondary[0]].frontier, "#7edfff", false);
+  line(plans[secondary[1]].frontier, "#d1adff", false);
   line(plan.frontier, "#72efbd", true);
   container.replaceChildren(plot);
   container.dataset.limit = limit;
 }
 function lastChange(plan) {
-  const final = plan.frontier.at(-1);
-  return plan.frontier.findIndex(r => r.impact === final.impact && r.within === final.within);
+  const final = plan.outcomes.at(-1);
+  return plan.outcomes.findIndex(r => r.impact === final.impact && r.within === final.within && r.eligible === final.eligible);
 }
 
 export function createPlanner(host, update, openReview, showMap) {
@@ -134,6 +139,7 @@ export function createPlanner(host, update, openReview, showMap) {
     details("How the allocation works",
       element("p", "The planner compares keeping the current plan, faster recovery, isolation and both changes. It respects the shared capacity, each release’s capacity and any locks. Deferred changes stay deferred."),
       element("p", "Meet more limits prioritizes the count within budget, then fewer failed requests. Reduce failures prioritizes fewer failed requests, then more releases within budget. Ties use less effort. A change in priorities can move effort to another team."),
+      element("p", "Prioritize review maximizes releases eligible for owner review, then how many meet their limits, then minimizes failures and effort. Exercise fixtures can replay exposure proof for isolation. Operational releases require matching observations."),
       element("p", "The graph uses the upper failure estimate at each whole day. Each release has its own budget. Adding separate fault estimates gives a planning comparison, not a forecast of simultaneous incidents or distinct people.")));
   host.replaceChildren(group("plan-grid", controls, panel), distribution);
   new ResizeObserver(() => { if (data) chart(plot, ...data); }).observe(plot);
@@ -144,24 +150,25 @@ export function createPlanner(host, update, openReview, showMap) {
   };
 
   function render(plan, settings) {
-    const other = alternative(plan, settings);
+    const plans = alternatives(plan, settings);
     const { totals: t, daysUsed, rows } = plan;
     const size = rows.length;
-    data = [plan, other, settings];
+    data = [plans, settings];
     slider.max = Math.max(8, 6 * size, settings.days);
     slider.value = settings.days;
     end.textContent = slider.max + " days";
     value.textContent = settings.days + " days";
     for (const item of objectiveButtons) {
       const current = item.dataset.objective === settings.objective;
-      const totals = current ? t : other.totals;
+      const totals = plans[item.dataset.objective].totals;
       item.setAttribute("aria-pressed", String(current));
-      item.lastChild.textContent = totals.withinAfter + "/" + size + " within limit · " + num(totals.after) + " failures";
+      item.lastChild.textContent = totals.eligibleAfter + " eligible · " + totals.withinAfter + "/" + size + " within · " + num(totals.after) + " failures";
     }
-    strategy.textContent = synopsis(plan, other, settings);
+    strategy.textContent = synopsis(plans, settings);
     legend.replaceChildren(...objectiveButtons.map(item => element("span", item.firstChild.textContent,
       item.dataset.objective === settings.objective ? "active" : "")));
-    chart(plot, plan, other, settings);
+    legend.querySelectorAll("span:not(.active)")[1].style.color = "#d1adff";
+    chart(plot, plans, settings);
     numbers.replaceChildren(measure("Effort used", daysUsed + " / " + settings.days + "d"),
       measure("Fewer failures", num(t.before - t.after)), measure("Within limit", t.withinAfter + " / " + size),
       measure("Eligible", t.eligibleAfter + " / " + size));
@@ -201,7 +208,7 @@ export function renderBrief(plan, settings) {
   const headline = change ? num(change) + " fewer modeled failures" : "No further reduction at this capacity";
   const context = rows[0].scenario.synthetic ? "Synthetic exercise" : "Imported inputs";
   const stamp = rows[0].result.asOf;
-  const top = element("p", "Aegis Horizon 4.0   /   " + context + "   /   " + when(stamp) + "   /   " + objectives[settings.objective], "eyebrow");
+  const top = element("p", "Aegis Horizon 5.0   /   " + context + "   /   " + when(stamp) + "   /   " + objectives[settings.objective], "eyebrow");
   const summary = element("h2", headline);
   const score = group("plan-measures", measure("Engineer-days", daysUsed + " / " + settings.days),
     measure("Proposed impact", num(t.after)), measure("Within limit", t.withinAfter + " / " + count),
@@ -226,6 +233,6 @@ export function renderBrief(plan, settings) {
     bars.append(group("comparison-row", element("span", label), group("comparison-track", line), element("strong", num(value))));
   }
   $("briefPaper").replaceChildren(top, summary, bars, score,
-    element("p", synopsis(plan, alternative(plan, settings), settings)),
+    element("p", synopsis(alternatives(plan, settings), settings)),
     table(["Release / owner", "Proposed work", "Days", "Current", "Proposed", "Limit", "Owner action"], items), foot);
 }

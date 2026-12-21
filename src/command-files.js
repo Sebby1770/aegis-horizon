@@ -1,4 +1,5 @@
 import { MAX_RELEASES, createFleet, fleetFile, readFleet, validateFleet, withinLimit } from "./fleet-model.js";
+import { sessionFile, readSession } from "./strategy.js";
 import { evaluateScenario } from "./release-model.js";
 import { csvCell, portfolioSnapshot } from "./portfolio-ops.js";
 import { readJournal } from "./review-records.js";
@@ -16,6 +17,14 @@ export async function previewFiles(files, asOf) {
   for (const file of files) {
     try {
       const data = await readFile(file);
+      if (data?.kind === "aegis-planning") {
+        if (files.length !== 1) throw new Error("Load a planning session on its own.");
+        const session = readSession(data, asOf);
+        return { session, rejected, title: "Restore planning session", subtitle:
+          "Saved " + when(session.saved) + " · " + session.settings.days + " days · " +
+          session.settings.locked.length + " locked. Rechecked now. Restore all releases together to preserve locks.",
+          entries: session.scenarios.map(scenario => ({ scenario, source: file.name })) };
+      }
       if (data?.body?.schema) throw new Error("Verify this signed record in Release review → Portfolio first.");
       const cases = data?.kind ? readFleet(data, asOf) : validateFleet([data], asOf);
       for (const scenario of cases) entries.push({ scenario, source: file.name });
@@ -99,7 +108,7 @@ function pickRow({ scenario: s, source }, asOf, checked) {
   return { label, input };
 }
 
-export function bindCommandFiles({ getPlan, load }) {
+export function bindCommandFiles({ getPlan, load, getSettings }) {
   const dialog = $("dataDialog"), fileInput = $("fleetFiles"), preview = $("previewArea");
   const fileError = $("fileError"), confirm = $("confirmLoad");
   let generation = 0;
@@ -112,7 +121,7 @@ export function bindCommandFiles({ getPlan, load }) {
     confirm.onclick = null;
   }
 
-  function show({ entries, rejected = [], title, subtitle }) {
+  function show({ entries, rejected = [], title, subtitle, session }) {
     const time = now();
     preview.replaceChildren(element("h3", title));
     if (subtitle) preview.append(element("p", subtitle, "sub"));
@@ -128,8 +137,9 @@ export function bindCommandFiles({ getPlan, load }) {
     const count = element("span");
     count.setAttribute("role", "status");
     const controls = element("div", null, "row");
-    controls.append(count, button("Clear selection", () => setAll(false), "link"));
-    if (entries.length <= MAX_RELEASES) controls.append(button("Select all", () => setAll(true), "link"));
+    controls.append(count);
+    if (!session) controls.append(button("Clear selection", () => setAll(false), "link"));
+    if (!session && entries.length <= MAX_RELEASES) controls.append(button("Select all", () => setAll(true), "link"));
     preview.append(controls);
     function setAll(checked) {
       for (const row of rows) row.input.checked = checked;
@@ -150,6 +160,7 @@ export function bindCommandFiles({ getPlan, load }) {
       }
     }
     for (const { label, input } of rows) {
+      input.disabled = Boolean(session);
       input.onchange = check;
       preview.append(label);
     }
@@ -158,7 +169,7 @@ export function bindCommandFiles({ getPlan, load }) {
       const selected = check();
       if (!selected) return;
       try {
-        load(structuredClone(selected));
+        load(structuredClone(selected), session);
         dialog.close();
       } catch (error) {
         fileError.textContent = error.message;
@@ -205,5 +216,9 @@ export function bindCommandFiles({ getPlan, load }) {
     download("aegis-current-portfolio.json", fleetFile(plan.rows.map(row => row.scenario))));
   $("saveProposed").onclick = () => save(plan =>
     download("aegis-proposed-portfolio.json", fleetFile(plan.rows.map(row => row.proposed))));
+  $("saveSession").onclick = () => save(plan => {
+    const { settings, comparison } = getSettings();
+    download("aegis-planning.json", sessionFile(plan, settings, comparison));
+  });
   $("saveCsv").onclick = () => save(saveCsv);
 }

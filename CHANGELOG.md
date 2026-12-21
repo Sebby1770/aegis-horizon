@@ -1,5 +1,15 @@
 # Changelog
 
+## [5.0.0] — 2026-12-21
+
+- Compare independent engineering plans with separate locks. Prioritize release eligibility or search 219 budget and objective combinations for the least effort that meets a set of targets.
+- Inspect the expiry forecast and owner queue in Evidence desk. Rehearse renewals separately from recorded proof and export a factual worklist.
+- Schedule eligible reviews around owner conflicts, active dependencies and deadlines. Download a tentative calendar with names omitted by default.
+- Compare rollback queues in Incident room using the number of available response teams and a detection delay. Replay the group response or isolate a shared dependency.
+- Save and restore two planning strategies with the portfolio, recomputing all derived results. Use the read-only capacity planner from a terminal.
+- Present a five-part decision meeting from the working proposal, print it to PDF and search releases or workspaces with Ctrl+K or Command+K.
+- Keep the signed 3.0.0 evaluator calculations and record schema intact. Reject invalid future supersessions before loading and recheck evidence across alternate plans.
+
 ## [4.0.0] — 2026-12-17
 
 - Open the command center at the site root. The twin studio moves to `studio.html`. Existing scenario fragments still open in the studio.

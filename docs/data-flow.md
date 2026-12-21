@@ -49,6 +49,10 @@ The optional draft provider receives only disposition, failed requests, release 
 
 The command center starts with synthetic inputs. Loading a file or selecting **Verified decisions** creates a tab-local working portfolio. The selected release, capacity, objective, proposed plans and locks stay in memory. No local record is changed by running a simulation. JSON files include full inputs, including underlying evidence. A CSV contains release names, owners, estimates and status. A printed briefing includes owner actions. Close the working tab to discard its state and remove any exported files separately.
 
+A saved planning session is unsigned. It includes all release inputs, owner names, underlying evidence, the timestamp and both strategies with their locks. Loading requires the complete portfolio in its original order. The tool recalculates results instead of trusting a saved verdict. Neither the evidence renewal simulation nor the drill controls are stored. The capacity CLI reads the same inputs without contacting external systems.
+
+The evidence CSV includes owner names and actions. The presentation may include service names. The review calendar uses anonymous release numbers by default. Choosing to include names adds builds and services. Importing a file into a calendar app may sync it to a connected account. Aegis sends no invitations. Inspect exports before sharing.
+
 Opening a release sends a structured copy to a new same-origin review tab. The sender checks the receiving window, page and origin. The receiver checks its opener and origin, validates the scenario and disconnects from its opener. The URL contains only a handoff marker. If the new window is blocked or the handshake times out, a scenario download is available. The portable command center only includes synthetic cases and explicit exports.
 
 ## Rehearse deletion and restoration
