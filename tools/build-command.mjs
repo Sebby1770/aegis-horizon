@@ -9,7 +9,8 @@ const output = "examples/command-center.html";
 // Demo-only adapters handle synthetic file exports and keep data in one tab.
 const modules = new Map();
 for (const name of ["command", "command-plan", "decision-map", "fleet-model", "review-view", "release-model",
-  "assurance-lab", "rollout-replay"]) {
+  "assurance-lab", "rollout-replay", "portfolio-ops", "strategy", "evidence-desk", "incident-room",
+  "launch-waves", "council"]) {
   modules.set(name, await read("src/" + name + ".js"));
 }
 modules.set("command-files", `

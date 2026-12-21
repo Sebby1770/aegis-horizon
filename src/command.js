@@ -1,13 +1,21 @@
 import { bindCommandFiles } from "./command-files.js";
 import { $, download, notify, now } from "./review-view.js";
-import { createFleet, planFleet } from "./fleet-model.js";
+import { createFleet, objectives, planFleet } from "./fleet-model.js";
 import { createAssuranceLab } from "./assurance-lab.js";
 import { createRolloutReplay } from "./rollout-replay.js";
 import { openWorkingReview } from "./review-handoff.js";
 import { renderOverview, renderStats } from "./decision-map.js";
 import { createPlanner, renderBrief } from "./command-plan.js";
 
-const tabs = ["overview", "allocation", "stress", "replay"];
+import { createComparison } from "./strategy.js";
+import { createWaves } from "./launch-waves.js";
+import { createEvidenceDesk } from "./evidence-desk.js";
+import { createIncidentRoom } from "./incident-room.js";
+import { createCouncil, renderPrompt } from "./council.js";
+
+const titles = { overview: "Release command", allocation: "Allocation", compare: "Compare plans",
+  evidence: "Evidence desk", waves: "Launch windows", stress: "Stress test", replay: "Rollout replay", incident: "Incident room" };
+const tabs = Object.keys(titles);
 const defaults = () => ({ days: 8, objective: "limits", locked: [] });
 let settings = defaults();
 let releases = createFleet(now());
@@ -25,6 +33,16 @@ const planner = createPlanner($("allocation"), updatePlan, openReview, () => {
   location.hash = "overview";
 });
 const controls = { select };
+const comparison = createComparison($("compare"), update => {
+  proposed = true;
+  updatePlan(update);
+  notify("Plan B is now the working proposal. Your previous plan is available in B.");
+});
+const waves = createWaves($("waves"), openReview);
+const evidence = createEvidenceDesk($("evidence"), openReview);
+const incident = createIncidentRoom($("incident"));
+const council = createCouncil($("meeting"));
+const portfolioViews = { evidence, waves, incident };
 const filters = { query: "", status: "all" };
 
 function showRelease() {
@@ -62,6 +80,9 @@ function select(index, focus = false) {
 }
 
 function render() {
+  $("pageTitle").textContent = titles[active];
+  $("activeStrategy").textContent = objectives[settings.objective];
+  $("activeCapacity").textContent = plan.daysUsed + " / " + settings.days + " days · " + settings.locked.length + " locked";
   $("sourceBadge").textContent = releases[0].synthetic ? "Synthetic exercise" : "Imported data";
   $("releaseCount").textContent = releases.length + (releases.length === 1 ? " release" : " releases");
   $("showBase").setAttribute("aria-pressed", String(!proposed));
@@ -69,14 +90,17 @@ function render() {
   picker.value = String(selected);
   const detail = active === "stress" || active === "replay";
   picker.parentNode.hidden = !detail;
-  const host = detail ? picker.parentNode.parentNode : mapHead;
-  if (scenarioToggle.parentNode !== host) host.insertBefore(scenarioToggle, detail ? $("presentPortfolio") : null);
-  $("summaryStats").hidden = detail || active === "allocation";
+  const host = detail || Object.hasOwn(portfolioViews, active) ? picker.parentNode.parentNode : mapHead;
+  if (scenarioToggle.parentNode !== host) host.insertBefore(scenarioToggle, host === mapHead ? null : $("presentMeeting"));
+  $("summaryStats").hidden = active !== "overview";
   if (active === "overview") {
     renderStats(plan, proposed, settings);
     renderOverview(plan, selected, proposed, filters, controls);
+    renderPrompt(plan, settings);
   }
   if (active === "allocation") planner.render(plan, settings);
+  if (active === "compare") comparison.render(plan, settings);
+  portfolioViews[active]?.render(plan, proposed);
   if (active === "stress") lab.render(...showRelease());
   if (active === "replay") replay.render(...showRelease());
   if ($("council").open) renderBrief(plan, settings);
@@ -90,6 +114,7 @@ function navigate() {
     location.replace("./studio.html" + location.search + location.hash);
     return;
   }
+  if (active && active !== hash) notify();
   active = tabs.includes(hash) ? hash : "overview";
   for (const name of tabs) $(name).hidden = name !== active;
   for (const el of document.querySelectorAll(".room-nav a")) {
@@ -97,14 +122,17 @@ function navigate() {
     else el.removeAttribute("aria-current");
   }
   replay.pause();
+  incident.pause();
   plan = planFleet(releases, now(), settings);
   render();
   if (hash !== "content") window.scrollTo(0, 0);
 }
 
-function load(scenarios) {
+function load(scenarios, session) {
   releases = scenarios;
-  settings = defaults();
+  settings = session?.settings ?? defaults();
+  comparison.reset(session?.comparison);
+  for (const view of Object.values(portfolioViews)) view.reset();
   selected = 0;
   proposed = false;
   filters.query = $("filterText").value = "";
@@ -117,13 +145,19 @@ function load(scenarios) {
 
 function refresh() {
   const next = planFleet(releases, now(), settings);
-  const changed = next.rows.some((row, i) => ["result", "projected"].some(field => {
+  const last = Date.parse(plan.rows[0].result.asOf);
+  const current = Date.parse(next.rows[0].result.asOf);
+  const crossed = stamp => (Date.parse(stamp) <= last) !== (Date.parse(stamp) <= current);
+  // Plan B or another objective can rely on a record outside plan A's scope.
+  const changed = releases.some(s => s.evidence.some(row => crossed(row.reviewedAt) || crossed(row.expiresAt))) ||
+    next.rows.some((row, i) => ["result", "projected"].some(field => {
     const a = row[field], b = plan.rows[i][field];
     return a.status !== b.status || a.reasons.join() !== b.reasons.join() ||
       a.evidence.some((e, j) => e.status !== b.evidence[j]?.status);
   }));
   plan = next;
-  if (changed) render();
+  if (changed || active === "evidence" || active === "waves") render();
+  else if (active === "compare") comparison.recheck(next);
 }
 picker.onchange = () => select(+picker.value);
 $("showBase").onclick = () => setView(false);
@@ -133,8 +167,15 @@ $("nextRelease").onclick = () => select(selected + 1);
 $("reviewSelected").onclick = () => openReview(showRelease()[0]);
 $("filterText").oninput = e => { filters.query = e.target.value; render(); };
 $("filterStatus").onchange = e => { filters.status = e.target.value; render(); };
+$("presentMeeting").onclick = () => {
+  replay.pause();
+  incident.pause();
+  refresh();
+  council.open(plan, settings, () => { proposed = true; render(); });
+};
 $("presentPortfolio").onclick = () => {
   replay.pause();
+  incident.pause();
   refresh();
   renderBrief(plan, settings);
   $("council").showModal();
@@ -145,10 +186,68 @@ for (const button of document.querySelectorAll("[data-dismiss]")) button.onclick
 window.addEventListener("hashchange", navigate);
 window.addEventListener("focus", refresh);
 window.setInterval(refresh, 30000);
-document.addEventListener("visibilitychange", () => document.hidden ? replay.pause() : refresh());
+document.addEventListener("visibilitychange", () => { if (document.hidden) { replay.pause(); incident.pause(); } else refresh(); });
 picker.replaceChildren(...releases.map((row, i) => new Option(row.service + " · " + row.build, i)));
 navigate();
-bindCommandFiles({ getPlan: () => { refresh(); return plan; }, load });
+bindCommandFiles({ getPlan: () => { refresh(); return plan; }, load,
+  getSettings: () => ({ settings, comparison: comparison.settings(settings) }) });
 window.addEventListener("load", () => {
   if (tabs.includes(location.hash.slice(1))) requestAnimationFrame(() => window.scrollTo(0, 0));
+});
+
+// The finder searches only this tab's working copies. No query goes in the URL.
+const finder = $("finder");
+const jump = $("jumpInput");
+const matches = $("jumpResults");
+function searchWorkspace() {
+  const query = jump.value.toLowerCase().trim();
+  const views = tabs.map(id => ({ name: id === "overview" ? "Overview" : titles[id], hint: "View", id }));
+  const items = releases.map((s, i) => ({ name: s.service, hint: s.build + " · " + s.owner, id: "overview", i }));
+  const results = [...views, ...items].filter(item => (item.name + " " + item.hint).toLowerCase().includes(query));
+  matches.replaceChildren(...results.map(({ name, hint, id, i }) => {
+    const control = document.createElement("button");
+    control.textContent = name;
+    const meta = document.createElement("small");
+    meta.textContent = hint;
+    control.append(meta);
+    control.onclick = () => {
+      finder.close();
+      if (i !== undefined) selected = i;
+      if (location.hash === "#" + id) navigate();
+      else location.hash = id;
+      if (i !== undefined) requestAnimationFrame(() => {
+        const heading = $("selectedRelease").querySelector("h2");
+        heading.focus({ preventScroll: true });
+        heading.scrollIntoView({ block: "nearest" });
+      });
+    };
+    return control;
+  }));
+  if (!results.length) matches.textContent = "No matching views or releases.";
+  matches.firstElementChild?.classList.add("first");
+}
+$("quickFind").onclick = () => {
+  jump.value = "";
+  searchWorkspace();
+  finder.showModal();
+  jump.focus();
+};
+jump.oninput = searchWorkspace;
+finder.onkeydown = event => {
+  if (event.target === jump && event.key === "Enter") {
+    event.preventDefault();
+    matches.firstElementChild?.click();
+  } else if (["ArrowUp", "ArrowDown"].includes(event.key)) {
+    const down = event.key === "ArrowDown";
+    const row = document.activeElement;
+    event.preventDefault();
+    if (matches.contains(row)) (down ? row.nextElementSibling ?? jump : row.previousElementSibling ?? jump).focus();
+    else (down ? matches.firstElementChild : matches.lastElementChild)?.focus();
+  }
+};
+document.addEventListener("keydown", event => {
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k" && !document.querySelector("dialog[open]")) {
+    event.preventDefault();
+    $("quickFind").click();
+  }
 });

@@ -1,5 +1,8 @@
 import { MODEL_VERSION, createScenario, evaluateScenario, timestamp, withMode, withRehearsal } from "./release-model.js";
 
+export const objectives = Object.freeze({
+  limits: "Meet more limits", impact: "Reduce failures", review: "Prioritize review"
+});
 export const MAX_RELEASES = 12;
 export const MAX_DAYS = 6 * MAX_RELEASES; // At most one intervention per service, costing up to six days.
 const MAX_BYTES = 2_000_000;
@@ -62,6 +65,19 @@ export function createFleet(asOf) {
   ];
 }
 
+// A future replacement is ignored by today's evaluator. Check that the
+// reference will remain valid as the clock passes its review timestamp.
+// Expired and rejected replacements are validated by the evaluator too.
+function laterIssue(scenario, result) {
+  let last;
+  for (const row of result.evidence) {
+    if (row.status === "future" && row.supersedes && (!last || Date.parse(row.reviewedAt) > Date.parse(last))) {
+      last = row.reviewedAt;
+    }
+  }
+  return last && evaluateScenario(scenario, last).issues[0];
+}
+
 function inspectFleet(scenarios, asOf) {
   if (!Array.isArray(scenarios) || !scenarios.length || scenarios.length > MAX_RELEASES) {
     throw new Error("Provide between 1 and " + MAX_RELEASES + " release scenarios.");
@@ -71,7 +87,8 @@ function inspectFleet(scenarios, asOf) {
   const results = [];
   for (const [i, s] of scenarios.entries()) {
     const result = evaluateScenario(s, asOf);
-    if (result.issues.length) throw new Error("Release " + (i + 1) + " — " + result.issues[0]);
+    const issue = result.issues[0] || laterIssue(s, result);
+    if (issue) throw new Error("Release " + (i + 1) + " — " + issue);
     if (s.synthetic !== scenarios[0].synthetic || s.evidence.some(row => row.synthetic !== s.synthetic)) {
       throw new Error("Keep synthetic exercises separate from operational releases and observations.");
     }
@@ -129,14 +146,17 @@ function choicesFor(scenario, result, locked) {
   for (const option of result.options) {
     // An intervention may still be over budget. Keep it in the comparison
     // if there is capacity for it, and leave the projected hold visible.
-    if (!option.days || option.days > scenario.capacityDays || option.impact >= result.impact) continue;
+    if (!option.days || option.days > scenario.capacityDays || option.impact > result.impact) continue;
     const isolate = option.id === "isolate" || option.id === "both";
     if (isolate && !scenario.rolloutPct) continue;
     const next = isolate ? withMode(scenario, "isolated") : scenario;
     const proposed = { ...next, recoveryMin: option.recoveryMin };
     // Never manufacture a faster rehearsal or refresh expired evidence.
     const projected = evaluateScenario(proposed, result.asOf);
-    if (projected.issues.length) continue;
+    if (projected.issues.length || laterIssue(proposed, projected)) continue;
+    // Rounding can hide an improvement to eligibility for low-traffic services.
+    if (projected.impact === result.impact &&
+        !(result.status === "hold" && projected.status === "eligible")) continue;
     choices.push({ scenario, result, proposed, projected, option });
   }
   return choices;
@@ -146,7 +166,8 @@ function better(a, b, objective) {
   if (!b) return true;
   const moreWithin = a.within - b.within;
   const lessImpact = b.impact - a.impact;
-  const score = objective === "limits" ? moreWithin || lessImpact : lessImpact || moreWithin;
+  const score = objective === "impact" ? lessImpact || moreWithin :
+    (objective === "review" ? a.eligible - b.eligible : 0) || moreWithin || lessImpact;
   return score ? score > 0 : a.used < b.used;
 }
 
@@ -159,12 +180,12 @@ export function planFleet(scenarios, asOf, { days = 8, objective = "limits", loc
   if (!Number.isInteger(days) || days < 0 || days > MAX_DAYS) {
     throw new Error("Choose a whole number of engineer-days from 0 to " + MAX_DAYS + ".");
   }
-  if (objective !== "limits" && objective !== "impact") throw new Error("Unknown planning objective.");
+  if (typeof objective !== "string" || !Object.hasOwn(objectives, objective)) throw new Error("Unknown planning objective.");
   if (!Array.isArray(locked) || new Set(locked).size !== locked.length ||
       locked.some(index => !Number.isInteger(index) || index < 0 || index >= scenarios.length)) {
     throw new Error("Choose valid release indices to lock, each at most once.");
   }
-  let best = Array.from({ length: MAX_DAYS + 1 }, () => ({ used: 0, impact: 0, within: 0, rows: [] }));
+  let best = Array.from({ length: MAX_DAYS + 1 }, () => ({ used: 0, impact: 0, within: 0, eligible: 0, rows: [] }));
   for (const [index, scenario] of scenarios.entries()) {
     const choices = choicesFor(scenario, results[index], locked.includes(index));
     best = best.map((_, budget) => {
@@ -176,6 +197,7 @@ export function planFleet(scenarios, asOf, { days = 8, objective = "limits", loc
           used: prefix.used + row.option.days,
           impact: prefix.impact + row.projected.impact,
           within: prefix.within + Number(withinLimit(row.projected)),
+          eligible: prefix.eligible + Number(row.projected.status === "eligible"),
           rows: [...prefix.rows, row]
         };
         if (better(next, winner, objective)) winner = next;
@@ -191,8 +213,9 @@ export function planFleet(scenarios, asOf, { days = 8, objective = "limits", loc
       before: best[0].impact, after: selected.impact,
       withinBefore: best[0].within, withinAfter: selected.within,
       eligibleBefore: results.filter(r => r.status === "eligible").length,
-      eligibleAfter: selected.rows.filter(r => r.projected.status === "eligible").length
+      eligibleAfter: selected.eligible
     },
+    outcomes: best.map(({ used, impact, eligible, within }, days) => ({ days, used, impact, eligible, within })),
     frontier: best.map(({ impact, within }, days) => ({ days, impact, within }))
   };
 }

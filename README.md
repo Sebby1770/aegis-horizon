@@ -1,35 +1,53 @@
-# Aegis Horizon 4.0
+# Aegis Horizon 5.0
 
-**Six releases. Eight engineer-days. Which change goes first?**
+**Would you spend four extra engineer-days to get two more releases ready for review?**
 
-Aegis Horizon helps engineering leaders decide where to spend limited recovery time, test a release against its failure budget, and record a decision another reviewer can reproduce.
+Aegis Horizon is a local-first release planning workspace. It connects the engineering budget to release evidence, review schedules and incident response. Start with six synthetic services, or load up to twelve releases from your own files.
 
-[**GitHub Pages (main)**](https://sebby1770.github.io/aegis-horizon/) · [Watch the portfolio tour](examples/command-tour.mp4) · [Read the one-page decision brief](examples/portfolio-brief.pdf) · [Download the offline exercise](examples/command-center.html)
+[**Open Release command**](https://sebby1770.github.io/aegis-horizon/) · [Watch the tour](examples/command-tour.mp4) · [View the decision meeting](examples/decision-meeting.pdf) · [Download the offline exercise](examples/command-center.html)
 
-[![A six-service release map with three holds, three shared upstream systems and 508,000 conditional failures](assets/command-preview.png)](examples/command-tour.mp4)
+[![Portfolio overview showing three holds and six releases connected to three upstream services.](assets/command-preview.png)](https://sebby1770.github.io/aegis-horizon/)
 
-### One budget, two defensible decisions
+## A decision you can reproduce
 
-The included exercise uses six synthetic releases with different traffic, dependencies and recovery evidence. Both proposals use eight engineer-days.
+The team has eight engineer-days. Its first proposal brings all six services under their individual failure limits. Three still need evidence. Prioritizing review gets two more to the table, with a higher modeled failure count.
 
-| Plan | Modeled failed requests | Releases within limit | Eligible for owner review |
-| --- | ---: | ---: | ---: |
-| Current | 508,000 | 4 of 6 | 3 of 6 |
-| Meet more limits | 180,000 | 6 of 6 | 3 of 6 |
-| Reduce failures | 113,000 | 5 of 6 | 3 of 6 |
+| Strategy | Engineer-days | Modeled failures | Within limit | Eligible for owner review |
+| --- | ---: | ---: | ---: | ---: |
+| Current releases | 0 | 508,000 | 4 of 6 | 3 of 6 |
+| Meet more limits | 8 | 180,000 | 6 of 6 | 3 of 6 |
+| Reduce failures | 8 | 113,000 | 5 of 6 | 3 of 6 |
+| Prioritize review | 8 | 355,000 | 6 of 6 | 5 of 6 |
+| Meet more limits with four additional days | 12 | 70,000 | 6 of 6 | 5 of 6 |
 
-The second proposal avoids 67,000 more modeled failures but leaves one release over its limit. Neither proposal improves the count of releases with sufficient evidence. The totals add upper estimates for separate fault scenarios. They cannot predict incident probability, simultaneous failures or unique affected customers.
+1. Open [Compare plans](https://sebby1770.github.io/aegis-horizon/#compare). The default goals call for five eligible releases, six within limit and at most 180,000 failures. The first match among 219 budget and strategy combinations is **12 engineer-days**.
+2. Choose **Preview in B** and then **Use plan B**. The proposal isolates Global Sign-in, Card payments and Catalog search. The original plan is still available in B.
+3. Open **Evidence desk**. Mobile orders has expired observations. Test a renewal to see what could change, then open **Launch windows**. Only the five eligible cases appear on the tentative calendar.
+4. Choose **Present** for a five-part meeting using the working proposal. **Briefing** prints a [one-page summary](examples/portfolio-brief.pdf) with owner actions. **Export → Save planning session** keeps both strategies and the full inputs for later.
 
-### Try the decision in two minutes
+The exercise replays scoped synthetic observations when a team isolates a cohort. Operational inputs require evidence for the actual release and mode. Eligibility always requires an owner decision before launch. Portfolio totals add upper estimates from separate fault scenarios. They do not predict incident frequency, simultaneous failures or unique affected users.
 
-1. In **Overview**, choose **Proposed**. Global Sign-in falls from 120,000 to 40,000 modeled failures. The hold remains because the rehearsal took 15 minutes and the proposal assumes five.
-2. In **Allocation**, switch between the two objectives or lock a release. The chart recalculates the best available plan at each effort level. Open **Briefing** to review owners and export a printable plan.
-3. In **Stress test**, select **Current** and Global Sign-in. Test the 5.625-minute limit, then the six-minute breach. Open the selected inputs in an independent release review.
-4. In **Rollout replay**, roll back at detection. The original case still exceeds the limit by 3,000 failures. Test how much earlier detection would have to happen.
+## When two teams have to restore six services
 
-For an offline meeting, download the [portable command center](examples/command-center.html) using GitHub’s **Download raw file** button. Open the saved HTML file in a browser. It contains the synthetic portfolio and the same planner, stress model and replay, with no installation or network access required.
+In [Incident room](https://sebby1770.github.io/aegis-horizon/#incident), choose **Current** and play the response. A separate exercise assumes all six releases experience a fault together. Detection takes two minutes and each team rolls back one service at a time.
 
-[Command center guide](docs/command-center.md) · [Read-only CI checks](docs/check-releases.md) · [Signed review workflow](docs/release-review.md) · [Data flow](docs/data-flow.md)
+[![Incident room showing the order of six rollbacks with two teams and alternatives for dispatch.](assets/incident-preview.png)](https://sebby1770.github.io/aegis-horizon/#incident)
+
+Dispatching in list order gives 282,750 modeled failures. Minimizing failures cuts that to 199,830, but drops the number of releases within their limit from five to four. Choose **More limits met** and reduce detection to one minute. All six then fit, with 187,380 modeled failures. Aegis never sends a deployment command.
+
+## Work offline or automate the comparison
+
+On GitHub, choose **Download raw file** for the [portable command center](examples/command-center.html). Open the HTML file in a browser. All eight views run locally with synthetic inputs. Use the full workspace for importing releases, saving planning sessions and handing a proposal to an independent review.
+
+The [planning CLI](docs/plan-releases.md) reproduces the exercise at the fixture’s original observation time. It reports a four-day shortfall and exits with status 1. Set `--days 12` with the same goals to see the qualifying plan.
+
+```sh
+node tools/plan-releases.mjs examples/fleet.json --exercise \
+  --as-of 2026-12-17T00:00:00.000Z --days 8 \
+  --minimum-eligible 5 --minimum-within 6 --max-failures 180000 --human
+```
+
+[Planning guide](docs/command-center.md) · [Evidence desk](docs/evidence-desk.md) · [Launch windows](docs/launch-waves.md) · [Incident room](docs/incident-room.md) · [Read-only CI checks](docs/check-releases.md) · [Signed reviews](docs/release-review.md) · [Data flow](docs/data-flow.md)
 
 ## Review a single release
 
@@ -168,6 +186,7 @@ node managed/browser-test.mjs
 - `src/scenario-workbench.js` compares unsigned proposals. `src/portfolio-ops.js` groups verified decisions into current actions and prior revisions.
 - `src/historical.js` and `src/pilot-planning.js` provide historical replay, reviewer feedback and the operating case.
 - `src/studio-evidence.js`, `src/studio-planner.js` and `src/safeguard-plans.js` manage claim history and constrained planning.
+- `src/strategy.js` compares working plans. `src/evidence-desk.js` forecasts evidence deadlines, `src/launch-waves.js` schedules owner reviews and `src/incident-room.js` optimizes simulated recovery queues. `src/council.js` builds the decision meeting.
 - `index.html`, `src/command.js`, `src/fleet-model.js` and `src/command-plan.js` connect the portfolio to the shared evaluator. `tools/build-command.mjs` packages the offline exercise.
 - `src/assurance-lab.js` and `src/rollout-replay.js` model sensitivity and recovery timing. `tools/check-releases.mjs` evaluates local files for automation.
 - `studio.html` and `src/styles.css` define the responsive studio.

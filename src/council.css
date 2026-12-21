@@ -1,0 +1,58 @@
+#meeting { width: min(1180px,96vw); padding: 0; background: #0c1621; border: 1px solid #31495a; max-height: 94dvh; }
+#meeting::backdrop { background: #030812d9; }
+.deck-header, .deck-footer, .deck-overline, .deck-slot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.deck-header, .deck-footer { padding: 16px clamp(16px,2.2vw,30px); }
+.deck-header { border-bottom: 1px solid var(--rule); }
+.deck-footer { border-top: 1px solid var(--rule); }
+.deck-progress { display: flex; gap: 4px; }
+.deck-progress button { padding: 10px 1px; background: transparent; border: 0; }
+.deck-progress button::after { content:""; display: block; width: 26px; height: 6px; border-radius: 6px; background: #384e60; }
+.deck-progress button[aria-pressed=true]::after, .deck-progress button:hover::after { background: var(--mint); }
+.deck-slide { display: flex; flex-direction: column; padding: clamp(22px,4vw,60px); gap: clamp(14px,1.8vw,24px); background: radial-gradient(ellipse 60% 80% at 90% 0%,#14363a85,transparent),linear-gradient(125deg,#122333,#0d1a28); min-height: min(580px,60vh); }
+.deck-overline { color: var(--mint); font: 580 .78rem/1.4 ui-monospace, monospace; text-transform: uppercase; letter-spacing: .05em; }
+.deck-overline span + span { color: var(--muted); font-size: .72rem; }
+.command .deck-slide h2 { font-size: clamp(2rem,4.2vw,3.8rem); line-height: 1.06; letter-spacing: -.049em; max-width: 26ch; }
+.deck-lead { font-size: clamp(1rem,1.5vw,1.3rem); color: #c9d9e7; max-width: 78ch; }
+.deck-note { font-size: .97rem; color: var(--muted); border-top: 1px solid var(--steel); padding-top: 18px; }
+.deck-bars, .deck-strip, .deck-slots { display: grid; gap: 20px; align-content: center; flex: 1; margin: 10px 0; }
+.deck-bar { display: grid; grid-template-columns: 156px minmax(30px,1fr) auto 210px; gap: 16px; align-items: center; font-size: 1.08rem; }
+.deck-bar > strong { font-size: clamp(1.12rem,2.1vw,1.65rem); letter-spacing: -.03em; }
+.deck-bar small { font-size: .9rem; text-align: right; }
+.deck-bar.highlighted, .deck-strip .deck-measure:first-child strong { color: var(--mint); }
+.deck-track { border-radius: 5px; background: #243748; }
+.deck-track i { display: block; background: #83b5d3; border-radius: inherit; height: 1.2rem; }
+.highlighted .deck-track i { background: var(--mint); }
+.deck-strip { grid-template-columns: repeat(4, minmax(0,1fr)); }
+.deck-measure { display: grid; gap: 5px; border-left: 2px solid var(--steel); padding-left: 16px; }
+.deck-measure strong { font-size: 3rem; line-height: 1.12; color: var(--amber); }
+.deck-measure span { color: var(--muted); }
+.deck-slot { justify-content: start; border-left: 2px solid var(--mint); padding: 9px 18px; background: #142836; font-size: 1.03rem; }
+.deck-slot strong { color: var(--mint); min-width: 132px; }
+@media screen and (max-width: 850px) {
+  .deck-bar { grid-template-columns: minmax(0,1fr) auto; gap: 3px 10px; }
+  .deck-bar small { font-size: .81rem; }
+  .deck-bar > strong { grid-area: 1/2; justify-self: end; }
+  .deck-track i { height: 9px; }
+  .deck-strip { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .deck-progress { display: none; }
+}
+@media screen and (max-width: 560px) {
+  .deck-slide { padding: 18px; }
+  .deck-overline span + span { font-size: .66rem; }
+  .deck-header, .deck-footer { padding: 12px; }
+  .deck-footer { position: sticky; bottom: 0; background: #0c1621; }
+  .deck-header strong { font-size: .88rem; }
+  .deck-footer button, .deck-header button { padding: 6px 8px; font-size: .78rem; }
+  .deck-footer .row { gap: 5px; }
+  .deck-note { font-size: .86rem; }
+}
+@page meeting { size: A4 landscape; margin: 0; }
+@media print {
+  .command:has(#meeting[open]) { page: meeting; }
+  .command:has(#meeting[open]) > :not(#meeting), #meeting > :not(.deck-pages) { display: none !important; }
+  #meeting[open] { position: static; display: block; overflow: visible; width: auto; max-width: none; height: auto; max-height: none; padding: 0; margin: 0; border: 0; }
+  #meeting::backdrop { background: transparent; }
+  #meeting .deck-slide { page: meeting; display: flex !important; min-height: 209mm; padding: 16mm; break-after: page; print-color-adjust: exact; color: var(--ink); }
+  #meeting .deck-slide:last-child { break-after: auto; }
+  #meeting .deck-slide h2 { font-size: 34pt; }
+}
