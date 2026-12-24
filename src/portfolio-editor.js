@@ -249,13 +249,14 @@ export function createEditor(dialog, onReplace) {
     showPage(section);
   }
   function writeName(n) {
-    const { service, build } = rows[n].input;
+    const { service, build, environment } = rows[n].input;
+    const identity = [build || "Build required", environment].filter(Boolean).join(" · ");
     const label = service || "Untitled release";
     const option = picker.options[n];
-    option.textContent = (n + 1) + ". " + label + (build ? " · " + build : "");
+    option.textContent = (n + 1) + ". " + label + " · " + identity;
     option.value = String(n);
     list.children[n].firstChild.textContent = label;
-    list.children[n].lastChild.textContent = build || "Build required";
+    list.children[n].lastChild.textContent = identity;
   }
   function update() {
     error.textContent = "";
@@ -342,7 +343,7 @@ export function createEditor(dialog, onReplace) {
       const label = !row.original ? "New" : !same(row.input, row.original) ? "Edited" :
         initial[i] !== row.original ? "Moved" : "Unchanged";
       const before = row.original && evaluateScenario(row.original, time);
-      return [box("pe-heading", element("strong", scenario.service), element("small", scenario.build + " · " + label), element("small", scenario.owner)),
+      return [box("pe-heading", element("strong", scenario.service), element("small", scenario.build + " · " + scenario.environment + " · " + label), element("small", scenario.owner)),
         modes[scenario.mode], before ? num(before.impact) : "—", num(result.impact), num(result.cap),
         box("pe-heading", element("strong", verdicts[result.status]),
           element("small", removed ? removed + " observations excluded" : result.reasons[0] || "Confirm stop conditions"))];
@@ -354,7 +355,7 @@ export function createEditor(dialog, onReplace) {
         .map(([value, title]) => box("pe-heading", element("small", title), element("strong", value)))),
       table(["Release", "Mode", "Before", "Draft", "Limit", "Decision"], lines));
     if (deleted.length) preview.append(element("p", "Removed from this tab · " +
-      deleted.map(s => s.service + " / " + s.build).join(", "), "warn"));
+      deleted.map(s => s.service + " / " + s.build + " / " + s.environment).join(", "), "warn"));
     if (summary.removed) preview.append(element("p", "Changed scope excludes " + summary.removed +
       " observations. Collect evidence for the new scope before proceeding.", "warn"));
     body.hidden = next.hidden = fresh.hidden = undo.hidden = true;

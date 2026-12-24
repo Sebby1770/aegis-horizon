@@ -297,7 +297,7 @@ export function createEvidenceDesk(host, openReview) {
       }
     }, "ed-release");
     inspect.dataset.release = index;
-    inspect.append(box("ed-identity", element("strong", s.service), element("small", s.owner + " · " + s.build)),
+    inspect.append(box("ed-identity", element("strong", s.service), element("small", s.owner + " · " + s.build + " · " + s.environment)),
       box("ed-task", element("span", labels[row.kind], "ed-" + row.kind), element("small", nextTask(row))));
     const toggle = element("input");
     toggle.type = "checkbox";
@@ -320,7 +320,7 @@ export function createEvidenceDesk(host, openReview) {
     const query = search.value.trim().toLowerCase();
     const order = ["proof", "blocked", "eligible", "defer"];
     visible = snapshot.rows.filter(row => (kind.value === "all" || row.kind === kind.value) &&
-      [row.scenario.service, row.scenario.owner, row.scenario.build].some(text => text.toLowerCase().includes(query)))
+      [row.scenario.service, row.scenario.owner, row.scenario.build, row.scenario.environment].some(text => text.toLowerCase().includes(query)))
       .sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) ||
         (a.deadline && b.deadline ? Date.parse(a.deadline) - Date.parse(b.deadline) : a.index - b.index));
     list.replaceChildren();

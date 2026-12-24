@@ -94,3 +94,32 @@ test("enter an operational case offline, fix invalid data and apply without inve
   expect(Date.parse(s.window.end)).toBe(Date.parse("2026-12-24T07:00Z"));
   expect(await page.evaluate(() => Object.keys(localStorage))).toHaveLength(0);
 });
+
+test("the same build in staging and production stays distinct through review handoff", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("#editPortfolio").click();
+  const editor = page.locator("#portfolioEditor");
+  const click = name => editor.getByRole("button", { name, exact: true }).click();
+  await click("Duplicate");
+  await editor.locator("#pe-build").fill("auth-241");
+  await editor.locator("#pe-environment").fill("staging");
+  await click("Review changes");
+  for (const env of ["production", "staging"]) {
+    await expect(editor.locator(".pe-preview")).toContainText("auth-241 · " + env);
+  }
+  await click("Apply portfolio");
+  await expect(page.locator(".service-node").filter({ hasText: "staging" })).toHaveCount(1);
+  await page.locator('.room-nav [href="#allocation"]').click();
+  await page.getByRole("checkbox", { name: /Lock Global Sign-in .* staging/ }).check();
+  await expect(page.getByRole("combobox", { name: /Action for Global Sign-in .* staging/ })).toBeDisabled();
+  await expect(page.getByRole("combobox", { name: /Action for Global Sign-in .* production/ })).toBeEnabled();
+  await page.locator('.room-nav [href="#sweep"]').click();
+  for (const env of ["staging", "production"]) {
+    const row = page.locator(".sw-line").filter({ hasText: "Global Sign-in" }).filter({ hasText: env });
+    const popup = page.waitForEvent("popup");
+    await row.getByRole("button", { name: "Review stressed Global Sign-in auth-241 " + env }).click();
+    const review = await popup;
+    await expect(review.locator("#build")).toHaveText("auth-241 · " + env);
+    await review.close();
+  }
+});

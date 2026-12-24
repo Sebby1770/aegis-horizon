@@ -1,3 +1,4 @@
+import { releaseLabel } from "./fleet-model.js";
 import { impactCount } from "./release-model.js";
 import { button, details, download, element, num, range } from "./review-view.js";
 
@@ -297,7 +298,7 @@ export function createStressSweep(host, openReview) {
   function drawDetail() {
     const selected = inspection[view], total = sweep.rows.length;
     const largest = selected.cases.reduce((a, b) => a.impact >= b.impact ? a : b);
-    const driver = plan.rows[largest.index].scenario.service;
+    const driver = releaseLabel(plan.rows[largest.index].scenario, plan.rows);
     const paired = box("sw-pair");
     for (const key of pair) {
       const data = inspection[key];
@@ -322,7 +323,7 @@ export function createStressSweep(host, openReview) {
     controls.hidden = !first;
     if (first) {
       const tied = selected.cases.filter(t => t.crossing === first.crossing).length - 1;
-      const who = plan.rows[first.index].scenario.service + (tied ? " and " + tied + " more" : "");
+      const who = releaseLabel(plan.rows[first.index].scenario, plan.rows) + (tied ? " and " + tied + " more" : "");
       crossingNote.textContent = who + " · last fit at " + increaseLabel(nextCrossing - 1) +
         ", first breach at " + increaseLabel(nextCrossing) + " with this recovery time.";
     } else {
@@ -339,7 +340,7 @@ export function createStressSweep(host, openReview) {
     order.replaceChildren(...inspection[view].cases.map(test => {
       const s = plan.rows[test.index].scenario;
       const boundary = test.crossing;
-      const name = box("node-text", element("strong", s.service), element("small", s.owner + " · " + s.build));
+      const name = box("node-text", element("strong", s.service), element("small", s.owner + " · " + s.build + " · " + s.environment));
       const limit = boundary === 0 ? (test.cap ? "At risk at base traffic" : "No allocation") :
         boundary === null ? "Fits through " + increaseLabel(sweep.maxTraffic) : "First breach " + increaseLabel(boundary);
       const gauge = box("sw-meter", element("i"), element("b"));
@@ -348,7 +349,7 @@ export function createStressSweep(host, openReview) {
       const edge = box("sw-edge", element("span", limit), gauge);
       const totals = box("node-text", element("strong", impact(test)), element("small", num(test.cap) + " limit"));
       const open = button("Review ↗", () => openReview(sweepScenario(sweep, inspection, view, test.index)), "link");
-      open.setAttribute("aria-label", "Review stressed " + s.service + " " + s.build);
+      open.setAttribute("aria-label", "Review stressed " + s.service + " " + s.build + " " + s.environment);
       const line = box("sw-line", name, edge, totals, element("span", bands[test.band]), open);
       line.dataset.band = test.band;
       return line;

@@ -1,6 +1,6 @@
 import { $, button, element, facts, modes, num, pct, range, table, verdicts } from "./review-view.js";
 
-import { withinLimit } from "./fleet-model.js";
+import { releaseLabel, withinLimit } from "./fleet-model.js";
 
 const statusName = { hold: "Hold", eligible: "Eligible", defer: "Deferred" };
 const short = new Intl.NumberFormat("en-US", { notation: "compact", maximumSignificantDigits: 3 });
@@ -230,7 +230,7 @@ function rankImpact(plan, selected, select) {
   const total = plan.totals.before - plan.totals.after;
   const top = ranked[0];
   const intro = group("rank-summary", element("strong", total ?
-    top.scenario.service + " accounts for " + pct(Math.round(1000 * top.reduction / total) / 10) + " of the reduction" :
+    releaseLabel(top.scenario, plan.rows) + " accounts for " + pct(Math.round(1000 * top.reduction / total) / 10) + " of the reduction" :
     "No change in modeled failures"),
   element("small", "Upper estimates by release · common scale from 0 to " + num(scale)));
   const legend = group("legend", element("span", "Current", "key rank-base"), element("span", "Proposed", "key eligible"),
@@ -253,8 +253,7 @@ function rankImpact(plan, selected, select) {
       tick.style.left = 100 * limit / scale + "%";
       bars.append(tick);
     }
-    const repeated = ranked.some(item => item.index !== index && item.scenario.service === scenario.service);
-    const name = group("node-text", element("strong", scenario.service + (repeated ? " · " + scenario.build + " / " + scenario.environment : "")),
+    const name = group("node-text", element("strong", releaseLabel(scenario, plan.rows)),
       element("small", num(before) + " → " + num(after)));
     row.append(name, bars, group("rank-delta", element("strong", reduction ? "−" + num(reduction) : "No change"),
       element("small", num(limit) + " limit")));

@@ -1,5 +1,5 @@
 import { impactCount } from "./release-model.js";
-import { MAX_RELEASES } from "./fleet-model.js";
+import { MAX_RELEASES, releaseLabel } from "./fleet-model.js";
 import { button, details, element, num, range, table } from "./review-view.js";
 
 const SCALE = 1_000_000;
@@ -212,12 +212,12 @@ function slider(label, min, max, step) {
   return control;
 }
 
-function timelineRow(row, end, detection, seek) {
+function timelineRow(row, rows, end, detection, seek) {
   const { scenario, team, start, finish, result } = row;
-  const title = button(scenario.service, () => seek(finish), "ir-service");
+  const title = button(releaseLabel(scenario, rows), () => seek(finish), "ir-service");
   const label = "Team " + team + " · " + timeLabel(finish);
-  title.title = scenario.service + " · " + scenario.build + " · " + label;
-  title.setAttribute("aria-label", "Jump to restoration of " + scenario.service + " · " + scenario.build + " · " + label);
+  title.title = scenario.service + " · " + scenario.build + " · " + scenario.environment + " · " + label;
+  title.setAttribute("aria-label", "Jump to restoration of " + scenario.service + " · " + scenario.build + " · " + scenario.environment + " · " + label);
   const track = box("ir-track");
   track.setAttribute("aria-hidden", "true");
   function span(kind, from, to) {
@@ -376,7 +376,7 @@ export function createIncidentRoom(host) {
   function showStrategy() {
     outcome = simulation[strategy];
     for (const [key, b] of Object.entries(buttons)) b.control.setAttribute("aria-pressed", key === strategy);
-    lanes = outcome.rows.map(row => timelineRow(row, outcome.end, settings.detection, seek));
+    lanes = outcome.rows.map(row => timelineRow(row, outcome.rows, outcome.end, settings.detection, seek));
     const axis = box("ir-axis");
     for (let i = 0; i <= 4; i++) axis.append(element("span", compact.format(i * outcome.end / 4)));
     trackPlot.replaceChildren(box("ir-line ir-scale", element("span", "Minutes"), axis, element("span", "Failures")), ...lanes.map(l => l.line));

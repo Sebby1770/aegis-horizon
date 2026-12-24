@@ -1,5 +1,5 @@
 import { $, button, element, num, when } from "./review-view.js";
-import { objectives, planFleet, strategyNames } from "./fleet-model.js";
+import { objectives, planFleet, releaseLabel, strategyNames } from "./fleet-model.js";
 import { evidenceSnapshot } from "./evidence-desk.js";
 import { simulateIncident } from "./incident-room.js";
 import { planWaves } from "./launch-waves.js";
@@ -101,7 +101,7 @@ function buildSlides(plan, settings) {
     "Rollback execution takes one fifth of each recovery target. This exercise does not establish that services will fail together.", "incident");
   const scheduleRows = schedule.windows.map(slot => box("deck-slot",
     element("strong", new Date(slot.start).toISOString().slice(5, 16).replace("T", " ") + " UTC"),
-    element("span", slot.entries.map(entry => entry.scenario.service).join("   +   "))));
+    element("span", slot.entries.map(entry => releaseLabel(entry.scenario, plan.rows)).join("   +   "))));
   slide("Next reviews", schedule.scheduled + " of " + count + " reviews fit the window",
     "Starting in 15 minutes, allow up to four 30-minute slots with two parallel reviewers. Each case needs valid evidence through the end of its slot.",
     scheduleRows.length ? box("deck-slots", ...scheduleRows) :

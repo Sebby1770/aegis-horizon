@@ -134,6 +134,12 @@ export function readFleet(file, asOf) {
   return structuredClone(validateFleet(file.scenarios, asOf));
 }
 
+// Use the full identity when a service appears in more than one release.
+export function releaseLabel(scenario, rows) {
+  const matches = rows.filter(row => row.scenario.service === scenario.service);
+  return matches.length > 1 ? [scenario.service, scenario.build, scenario.environment].join(" / ") : scenario.service;
+}
+
 export function withinLimit(result) {
   return result.status !== "defer" && result.cap > 0 && result.impact !== null && result.impact <= result.cap;
 }
