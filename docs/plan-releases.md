@@ -1,6 +1,6 @@
 # Find a release budget from the terminal
 
-Use the planning CLI to compare three ways to spend engineering time. For a direct status check of the inputs as supplied, use [check-releases](check-releases.md). Both commands run locally from the repository root with Node.js 24. No package installation, credentials or external services are required.
+Use the planning CLI to compare three preset strategies or find the least expensive combination of release actions that meets your goals. For a direct status check of the inputs as supplied, use [check-releases](check-releases.md). Both commands run locally from the repository root with Node.js 24. No package installation, credentials or external services are required.
 
 ## Reproduce the six-service exercise
 
@@ -29,6 +29,18 @@ node --input-type=module -e '
 ' | node tools/plan-releases.mjs - --exercise --as-of 2026-12-21T08:00:00.000Z --days 8 --human
 ```
 
+## Find a mix the presets miss
+
+```sh
+node tools/plan-releases.mjs examples/fleet.json \
+  --exercise --as-of 2026-12-17T00:00:00.000Z \
+  --days 8 --minimum-eligible 4 --minimum-within 5 --max-failures 118000 --exact --human
+```
+
+The exact search covers 576 feasible combinations in the exercise. It finds an eight-day allocation that isolates releases 1 and 5, with four eligible, five within limit and 118,000 modeled failures. Without `--exact` the first matching preset needs ten days. For a case no preset can reach, change the minimum within limit to six and the maximum failures to 45,000. The exact match needs eighteen days.
+
+The planner builds an allocation one release at a time. For a given cost, number within limit and number eligible, only the lowest failure total can improve a later combination. The planner keeps one set of actions per such result. A final pass discards outcomes that another allocation meets or beats on all four metrics at once. This is exact for the offered actions and independent, additive fault estimates. It assumes the stated intervention costs and does not model joint outages or a team's ability to deliver the work.
+
 ## Use an operational portfolio or planning session
 
 In Release command choose **Export → Current inputs** for a portfolio or **Export → Save planning session** to keep both plans and their locks. Store the file outside version control. The operational CLI uses the current system time, even for a saved session. It rejects time overrides for operational data.
@@ -45,8 +57,10 @@ A portfolio starts with the **Meet more limits** strategy, eight days and no loc
 | --- | --- |
 | `--days` | Selected budget, from 0 to 72 whole engineer-days |
 | `--minimum-eligible` | Eligibility count from **Prioritize review** at the selected budget |
-| `--minimum-within` | Number within limit under the selected strategy at that budget |
-| `--max-failures` | Upper estimate of modeled failed requests under the selected strategy at that budget |
+| `--minimum-within` | Number within limit for the selected preset at that budget or for the saved custom allocation |
+| `--max-failures` | Upper estimate under the selected preset at that budget or for the saved custom allocation |
+
+For a version 2 session with custom actions, changing `--days` leaves that allocation’s original failure and coverage targets intact. The eligibility target still comes from **Prioritize review** at the requested budget. The report includes the saved allocation’s capacity and actual spend in `savedAllocation`. Use `--exact` to consider custom mixes when searching, even if the session contains a custom plan.
 
 Counts must be whole numbers from zero to the number of releases. The failure ceiling must be a non-negative safe integer. Use `--exercise` only for synthetic inputs. An optional `--as-of` requires a timezone. A file or stream must contain valid UTF-8 JSON with unique keys and at most 2,000,000 bytes. Formatted input must also fit the size limit. Each portfolio contains 1–12 distinct releases.
 
@@ -56,13 +70,14 @@ The default output is one JSON object. `--human` selects a text summary. Invalid
 
 | Exit | Meaning |
 | --- | --- |
-| 0 | At least one of the three strategies meets every goal at or below the budget. |
+| 0 | A match in the selected search meets all goals at or below budget. |
 | 1 | The first match requires more days or no match exists in the search. |
 | 2 | The arguments or input could not be evaluated. |
 
 - `strategies` reports each objective at the requested capacity. `eligible` counts releases eligible for owner review. `within` counts numerical limits met. `impact` sums upper estimates for separate fault scenarios. These estimates do not predict production results.
-- `earliest` gives the first matching budget among the three strategies over all 73 capacities. Ties favor more eligible reviews, then more releases within limit, then fewer modeled failures. A lower budget can be preferable if a change of strategy worsens a secondary metric.
+- `earliest` gives the first matching budget over the selected search. The default compares three preset strategies over all 73 capacities. Ties favor more eligible reviews, then more releases within limit, then fewer modeled failures. A lower budget can be preferable if a change of strategy worsens a secondary metric.
 - `earliest.changes` lists one-based release positions, interventions and effort. `recover` means faster recovery, `isolate` means cohort isolation and `both` combines the two. `locked` uses the same one-based positions.
-- `additionalDays` is zero for a match within budget. Both `earliest` and `additionalDays` are null when the search finds no match. The search covers the three strategies offered by the browser. Other allocations may exist.
+- `additionalDays` is zero for a match within budget. Both `earliest` and `additionalDays` are null when the search finds no match. The preset search alone can miss other allocations.
+- With `--exact`, `combinations` counts legal action mixes, `frontierSize` counts distinct efficient outcomes and `firstPresetDays` gives the first matching preset budget or null. The CLI labels the exact witness `custom` even when a preset has the same outcome.
 
 The CLI omits service names, owners, evidence, raw errors and file paths. Aggregate counts, proposed changes and costs may still be sensitive. The result is advisory. Recheck evidence with the owners before releasing. No approvals, deployments or file changes occur.

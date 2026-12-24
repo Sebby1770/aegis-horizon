@@ -266,12 +266,12 @@ export function createWaves(host, openReview) {
   }
 
   function review(row, scheduled) {
-    const { service, build, owner } = row.scenario;
+    const { service, build, environment, owner } = row.scenario;
     const link = button("", () => openReview(row.scenario), scheduled ? "lw-entry" : "lw-case");
     link.dataset.reviewIndex = String(row.index);
-    link.setAttribute("aria-label", "Open review for " + service + " · " + build);
+    link.setAttribute("aria-label", "Open review for " + service + " · " + build + " · " + environment);
     link.append(group("lw-name", element("span", "#" + (row.index + 1)), element("strong", service)),
-      element("small", owner + " · " + build));
+      element("small", owner + " · " + build + " · " + environment));
     if (scheduled) link.append(element("small", "Recheck by " + utc(row.limit.time), "lw-recheck"));
     return link;
   }

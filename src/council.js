@@ -1,5 +1,5 @@
 import { $, button, element, num, when } from "./review-view.js";
-import { objectives, planFleet } from "./fleet-model.js";
+import { objectives, planFleet, releaseLabel, strategyNames } from "./fleet-model.js";
 import { evidenceSnapshot } from "./evidence-desk.js";
 import { simulateIncident } from "./incident-room.js";
 import { planWaves } from "./launch-waves.js";
@@ -17,7 +17,7 @@ export function renderPrompt(plan, settings) {
   const b = other.totals;
   const question = b.eligibleAfter !== t.eligibleAfter ? "How many releases could reach review?" :
     "Where should the next engineer-day go?";
-  const text = objectives[settings.objective] + " puts " + t.eligibleAfter + " of " + rows.length +
+  const text = strategyNames[settings.objective] + " puts " + t.eligibleAfter + " of " + rows.length +
     " releases up for review. " + objectives[alternate] + " puts " + b.eligibleAfter +
     " up for review at the same budget, with " + num(b.after) + " modeled failures.";
   const link = element("a", "Compare plans →", "button");
@@ -51,6 +51,7 @@ export function meetingData(plan, settings) {
     const option = settings.objective === key ? plan : planFleet(scenarios, stamp, { ...settings, objective: key });
     return { key, ...option.totals };
   });
+  if (settings.objective === "custom") alternatives.unshift({ key: "custom", ...plan.totals });
   const proof = evidenceSnapshot(plan, true);
   const schedule = planWaves(rows.map(row => row.proposed), stamp);
   const incident = simulateIncident(plan, true);
@@ -61,7 +62,7 @@ function buildSlides(plan, settings) {
   const { stamp, alternatives, proof, schedule, incident } = meetingData(plan, settings);
   const t = plan.totals, count = plan.rows.length;
   const heading = (plan.rows[0].scenario.synthetic ? "Synthetic exercise" : "Imported portfolio") +
-    "   /   " + when(stamp) + "   /   " + objectives[settings.objective];
+    "   /   " + when(stamp) + "   /   " + strategyNames[settings.objective];
   const pages = [];
   function slide(section, title, text, chart, note, target) {
     const node = element("article", null, "deck-slide");
@@ -77,10 +78,10 @@ function buildSlides(plan, settings) {
     t.eligibleAfter + " qualify for owner review.",
     bars([["Current", t.before, t.eligibleBefore + " eligible"], ["Proposed", t.after, t.eligibleAfter + " eligible", true]]),
     "These totals add upper estimates for separate faults. They do not predict incident frequency or count unique users.", "allocation");
-  slide("The trade-off", "One budget, three priorities",
+  slide("The trade-off", settings.objective === "custom" ? "Your mix and the three presets" : "One budget, three priorities",
     "Each strategy has " + settings.days + " engineer-days available and keeps " + settings.locked.length +
     " releases locked. Shorter bars mean fewer modeled failed requests.",
-    bars(alternatives.map(item => [objectives[item.key], item.after,
+    bars(alternatives.map(item => [strategyNames[item.key], item.after,
       item.eligibleAfter + " eligible · " + item.withinAfter + " within limit", item.key === settings.objective]), t.before),
     plan.rows[0].scenario.synthetic ? "Exercise fixtures replay exposure evidence for isolation. Operational releases require separate scoped proof." :
       "The highlighted strategy is the working proposal. Compare plans to find the smallest budget that meets your goals.", "compare");
@@ -100,7 +101,7 @@ function buildSlides(plan, settings) {
     "Rollback execution takes one fifth of each recovery target. This exercise does not establish that services will fail together.", "incident");
   const scheduleRows = schedule.windows.map(slot => box("deck-slot",
     element("strong", new Date(slot.start).toISOString().slice(5, 16).replace("T", " ") + " UTC"),
-    element("span", slot.entries.map(entry => entry.scenario.service).join("   +   "))));
+    element("span", slot.entries.map(entry => releaseLabel(entry.scenario, plan.rows)).join("   +   "))));
   slide("Next reviews", schedule.scheduled + " of " + count + " reviews fit the window",
     "Starting in 15 minutes, allow up to four 30-minute slots with two parallel reviewers. Each case needs valid evidence through the end of its slot.",
     scheduleRows.length ? box("deck-slots", ...scheduleRows) :

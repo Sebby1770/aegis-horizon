@@ -3,6 +3,7 @@ import { MODEL_VERSION, createScenario, evaluateScenario, timestamp, withMode, w
 export const objectives = Object.freeze({
   limits: "Meet more limits", impact: "Reduce failures", review: "Prioritize review"
 });
+export const strategyNames = Object.freeze({ ...objectives, custom: "Custom allocation" });
 export const MAX_RELEASES = 12;
 export const MAX_DAYS = 6 * MAX_RELEASES; // At most one intervention per service, costing up to six days.
 const MAX_BYTES = 2_000_000;
@@ -133,6 +134,12 @@ export function readFleet(file, asOf) {
   return structuredClone(validateFleet(file.scenarios, asOf));
 }
 
+// Use the full identity when a service appears in more than one release.
+export function releaseLabel(scenario, rows) {
+  const matches = rows.filter(row => row.scenario.service === scenario.service);
+  return matches.length > 1 ? [scenario.service, scenario.build, scenario.environment].join(" / ") : scenario.service;
+}
+
 export function withinLimit(result) {
   return result.status !== "defer" && result.cap > 0 && result.impact !== null && result.impact <= result.cap;
 }
@@ -155,8 +162,8 @@ function choicesFor(scenario, result, locked) {
     const projected = evaluateScenario(proposed, result.asOf);
     if (projected.issues.length || laterIssue(proposed, projected)) continue;
     // Rounding can hide an improvement to eligibility for low-traffic services.
-    if (projected.impact === result.impact &&
-        !(result.status === "hold" && projected.status === "eligible")) continue;
+    if (proposed.mode === scenario.mode && proposed.recoveryMin === scenario.recoveryMin) continue;
+    if (option.id === "both" && (proposed.mode === scenario.mode || proposed.recoveryMin === scenario.recoveryMin)) continue;
     choices.push({ scenario, result, proposed, projected, option });
   }
   return choices;
@@ -175,19 +182,44 @@ function better(a, b, objective) {
 // identify co-exposure without establishing how requests overlap across services.
 // Each individual estimate is rounded up by the evaluator. Even 12 cases at
 // 1e9 requests/min for 525600 minutes sum to less than MAX_SAFE_INTEGER.
-export function planFleet(scenarios, asOf, { days = 8, objective = "limits", locked = [] } = {}) {
+export function releaseChoices(scenarios, asOf, locked = []) {
   const results = inspectFleet(scenarios, asOf);
-  if (!Number.isInteger(days) || days < 0 || days > MAX_DAYS) {
-    throw new Error("Choose a whole number of engineer-days from 0 to " + MAX_DAYS + ".");
-  }
-  if (typeof objective !== "string" || !Object.hasOwn(objectives, objective)) throw new Error("Unknown planning objective.");
   if (!Array.isArray(locked) || new Set(locked).size !== locked.length ||
       locked.some(index => !Number.isInteger(index) || index < 0 || index >= scenarios.length)) {
     throw new Error("Choose valid release indices to lock, each at most once.");
   }
+  return scenarios.map((scenario, index) => choicesFor(scenario, results[index], locked.includes(index)));
+}
+
+export function planFleet(scenarios, asOf, { days = 8, objective = "limits", locked = [], actions } = {}) {
+  const menus = releaseChoices(scenarios, asOf, locked);
+  if (!Number.isInteger(days) || days < 0 || days > MAX_DAYS) {
+    throw new Error("Choose a whole number of engineer-days from 0 to " + MAX_DAYS + ".");
+  }
+  if (typeof objective !== "string" || !Object.hasOwn(strategyNames, objective)) throw new Error("Unknown planning objective.");
+  const results = menus.map(menu => menu[0].result);
+  const countEligible = values => values.filter(r => r.status === "eligible").length;
+  const countWithin = values => values.filter(withinLimit).length;
+  const sum = values => values.reduce((total, r) => total + r.impact, 0);
+  const menusByRelease = menus.map(menu => menu.map(row => row.option));
+  if (objective === "custom") {
+    if (!Array.isArray(actions) || actions.length !== menus.length) throw new Error("Choose one action per release.");
+    const rows = menus.map((menu, i) => {
+      const row = menu.find(item => item.option.id === actions[i]);
+      if (!row) throw new Error("Action unavailable for release " + (i + 1) + ". Check the release scope, capacity and locks.");
+      return row;
+    });
+    const daysUsed = rows.reduce((total, row) => total + row.option.days, 0);
+    if (daysUsed > days) throw new Error("The selected work exceeds the available engineer-days.");
+    const projected = rows.map(row => row.projected);
+    return { rows, daysUsed, menus: menusByRelease, totals: {
+      before: sum(results), after: sum(projected),
+      withinBefore: countWithin(results), withinAfter: countWithin(projected),
+      eligibleBefore: countEligible(results), eligibleAfter: countEligible(projected)
+    } };
+  }
   let best = Array.from({ length: MAX_DAYS + 1 }, () => ({ used: 0, impact: 0, within: 0, eligible: 0, rows: [] }));
-  for (const [index, scenario] of scenarios.entries()) {
-    const choices = choicesFor(scenario, results[index], locked.includes(index));
+  for (const choices of menus) {
     best = best.map((_, budget) => {
       let winner;
       for (const row of choices) {
@@ -209,6 +241,7 @@ export function planFleet(scenarios, asOf, { days = 8, objective = "limits", loc
   return {
     rows: selected.rows,
     daysUsed: selected.used,
+    menus: menusByRelease,
     totals: {
       before: best[0].impact, after: selected.impact,
       withinBefore: best[0].within, withinAfter: selected.within,

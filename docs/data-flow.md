@@ -6,7 +6,11 @@ A standalone release review needs only the static files. A managed pilot additio
 flowchart LR
   file[Local JSON] --> preview[Preview and confirm]
   preview --> planning[In-memory release portfolio]
+  editor[Private portfolio draft] -->|Review and apply| planning
   local -->|Verify and copy selected inputs| planning
+  trace[Local canary samples] --> replay[In-memory canary replay]
+  planning -->|Match release scope| replay
+  replay --> summary[Unsigned canary report]
   planning -->|One same-origin working copy| model
   planning --> export[Unsigned JSON, CSV or printed brief]
   preview --> model[Browser evaluator]
@@ -47,13 +51,31 @@ The optional draft provider receives only disposition, failed requests, release 
 
 ## Portfolio and release handoff
 
-The command center starts with synthetic inputs. Loading a file or selecting **Verified decisions** creates a tab-local working portfolio. The selected release, capacity, objective, proposed plans and locks stay in memory. No local record is changed by running a simulation. JSON files include full inputs, including underlying evidence. A CSV contains release names, owners, estimates and status. A printed briefing includes owner actions. Close the working tab to discard its state and remove any exported files separately.
+Release command 6.0 starts with synthetic inputs. Planning, search, simulations and the [portfolio editor](portfolio-editor.md) run in the browser. A draft holds a copy of the current inputs. **Apply portfolio** replaces the working set after preview. **Verified decisions** copies selected inputs from the local journal after verification. Neither action modifies a signed record.
 
-A saved planning session is unsigned. It includes all release inputs, owner names, underlying evidence, the timestamp and both strategies with their locks. Loading requires the complete portfolio in its original order. The tool recalculates results instead of trusting a saved verdict. Neither the evidence renewal simulation nor the drill controls are stored. The capacity CLI reads the same inputs without contacting external systems.
+A portfolio contains 1–12 unique service, build and environment combinations. Inputs and observations must all be synthetic or all operational. The file picker accepts up to 12 JSON files totaling 2,000,000 bytes. Load a planning session on its own. Its original row order keeps locks and actions attached to the intended releases. The evaluator checks the inputs and recomputes eligibility at load time. A source label or a file’s declared origin cannot verify an observation.
 
-The evidence CSV includes owner names and actions. The presentation may include service names. The review calendar uses anonymous release numbers by default. Choosing to include names adds builds and services. Importing a file into a calendar app may sync it to a connected account. Aegis sends no invitations. Inspect exports before sharing.
+The [canary monitor](canary.md) accepts one local JSON trace of up to 256,000 bytes. It holds 1–120 consecutive one-minute samples with timestamps, request and failure counts for both groups and a fatal-event flag. The service, build, environment, rollout mode, rollout percentage, policy version and synthetic flag must match. Operational releases start without telemetry. An invalid replacement clears the previous trace. Samples stay separate from evidence and the historical budget window.
 
-Opening a release sends a structured copy to a new same-origin review tab. The sender checks the receiving window, page and origin. The receiver checks its opener and origin, validates the scenario and disconnects from its opener. The URL contains only a handoff marker. If the new window is blocked or the handshake times out, a scenario download is available. The portable command center only includes synthetic cases and explicit exports.
+Reloading or closing the tab clears the working portfolio, drafts, locks, simulations and telemetry. Loading another portfolio clears the trace. Browser downloads, printed copies, calendar entries and signed reviews have independent lifetimes. The portable exercise uses synthetic data only, with no file imports, journal access or automatic persistence.
+
+### Inspect unsigned exports before sharing
+
+| File or printout | Information included |
+| --- | --- |
+| Scenario, current inputs or proposed inputs (JSON) | Full release inputs, owners, sources and underlying evidence. Portfolio exports omit strategy settings and locks. |
+| Planning session (JSON) | Original scenarios, timestamp, budgets, objectives and locks for A and B. Version 2 stores custom intervention choices when either plan uses them. Preset-only sessions use version 1. Sessions omit search goals, draft edits, telemetry, simulated renewals and drill settings. |
+| Allocation or evidence CSV | Release and owner details, with intervention costs, estimates and review status in the allocation file, or evidence actions in the evidence file. |
+| [Stress sweep](stress-sweep.md) report (JSON) | Evaluation time, release numbers, numerical limits, estimates for both plans, selected increases and first breach thresholds. Omits names, dependency identifiers and evidence. |
+| Canary report (JSON) | Full replay interval, guardrails, release status, aggregate failure counts, first stop and final signal. Omits release identifiers and raw samples. |
+| Presentation or printed briefing | Service names and modeled results. The briefing includes owner actions. |
+| Review calendar (ICS) | Review times and release numbers. Opting in adds service names and builds. Importing a calendar can sync it to another account. Aegis sends no invitations. |
+
+Even without names, timestamps, counts and row numbers can identify an incident or release when combined with other records. Treat exported files as sensitive. The [planning CLI](plan-releases.md) reads local inputs without contacting external systems.
+
+### Open a working copy in Release review
+
+Opening a release sends a full scenario, including evidence, to a new same-origin review tab. This also applies when opening a stressed scenario from the sweep. The sender checks the receiving window, page and origin. The receiver checks its opener and origin, validates the scenario and disconnects from its opener. The URL contains only a handoff marker. If the new window is blocked or the handshake times out, a scenario download is available. Recheck changed assumptions and scope before signing.
 
 ## Rehearse deletion and restoration
 

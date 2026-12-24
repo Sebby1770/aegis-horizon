@@ -1,0 +1,151 @@
+#portfolioEditor {
+  --pe-gap: clamp(14px, 1.9vw, 26px);
+  width: min(1130px, 96vw);
+  height: min(808px, 94dvh);
+  max-height: 94dvh;
+  padding: 0;
+  overflow: hidden;
+  border-color: var(--steel);
+  overflow-wrap: anywhere;
+}
+#portfolioEditor[open] { display: flex; flex-direction: column; }
+#portfolioEditor::backdrop { background: #030913d9; }
+#portfolioEditor :is(p, label) { margin: 0; min-width: 0; }
+#portfolioEditor .pe-head, .pe-footer, .pe-discard, .pe-toolbar, .pe-flex {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+#portfolioEditor .pe-head, .pe-footer, .pe-discard {
+  justify-content: space-between;
+  padding: 16px var(--pe-gap);
+  background: #0d1925;
+}
+#portfolioEditor .pe-head { border-bottom: 1px solid var(--rule); }
+#portfolioEditor .pe-head .eyebrow { color: var(--mint); }
+#portfolioEditor .pe-head h2 { margin-top: 3px; font-size: 1.46rem; }
+#portfolioEditor .pe-discard { background: #30231d; color: var(--amber); }
+#portfolioEditor .pe-discard strong { margin-right: auto; }
+#portfolioEditor .pe-footer { border-top: 1px solid var(--rule); }
+#portfolioEditor .pe-body {
+  min-height: 0;
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(185px, 23%) minmax(0, 1fr);
+}
+.pe-heading { display: grid; gap: 3px; }
+.pe-rail {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 12px;
+  border-right: 1px solid var(--rule);
+  background: #0b1520;
+  gap: 10px;
+}
+.pe-rail select { display: none; }
+.pe-list { display: grid; align-content: start; gap: 5px; overflow: auto; flex: 1; scrollbar-width: thin; }
+.pe-list button {
+  display: grid;
+  text-align: left;
+  gap: 2px;
+  padding: 12px;
+  overflow-wrap: anywhere;
+}
+.pe-list button:not([aria-pressed=true]) { background: transparent; border-color: transparent; }
+.pe-list button:not([aria-pressed=true]):hover { background: #122333; border-color: var(--steel); }
+.pe-list button small { font-size: .79rem; font-weight: 450; }
+.pe-form, .pe-preview { min-height: 0; min-width: 0; overflow: auto; padding: var(--pe-gap); }
+.pe-preview { flex: 1; }
+.pe-status { color: var(--muted); font-size: .86rem; margin-right: auto; }
+.pe-tabs { display: flex; border-bottom: 1px solid var(--rule); gap: 15px; margin: 10px 0 18px; }
+.pe-tabs button {
+  padding: 11px 3px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+}
+.pe-tabs button[aria-pressed=true], .pe-tabs button:hover { color: var(--mint); border-color: var(--mint); }
+.pe-pane, .pe-preview { display: grid; gap: 17px; align-content: start; }
+.pe-pane > button { justify-self: start; }
+.pe-fields, .pe-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  align-items: end;
+}
+#portfolioEditor input, #portfolioEditor select {
+  padding: 9px 10px;
+  font-size: .91rem;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+#portfolioEditor input[type=datetime-local] { font-size: .82rem; }
+#portfolioEditor input:user-invalid, #portfolioEditor select:user-invalid { border-color: var(--amber); }
+#portfolioEditor .pe-error { padding: 12px var(--pe-gap); background: #35271b; }
+#portfolioEditor .pe-error:empty { display: none; }
+.pe-edge { display: grid; gap: 12px; padding: 14px; border: 1px solid var(--steel); border-radius: 10px; }
+.pe-edge .pe-toolbar { justify-content: space-between; }
+.pe-impact {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  background: #0b1723;
+  margin-top: 20px;
+  padding: 16px;
+  border-left: 3px solid var(--signal);
+  border-radius: 3px 10px 10px 3px;
+  font-size: .97rem;
+}
+.pe-impact > :last-child { text-align: right; max-width: 55%; }
+.pe-impact > :last-child strong, .pe-impact > strong { color: var(--signal); }
+#portfolioEditor .pe-impact small { font-size: .81rem; }
+#portfolioEditor .pe-preview h3 { font-size: 1.4rem; margin: 0; }
+#portfolioEditor .pe-preview table { margin: 0; table-layout: fixed; }
+#portfolioEditor .pe-preview :is(th,td):first-child { width: 23%; }
+#portfolioEditor .pe-preview :is(th,td):last-child { width: 24%; }
+.pe-metrics { border-block: 1px solid var(--steel); padding-block: 14px; }
+.pe-metrics strong { font-size: 1.65rem; letter-spacing: -.035em; }
+.pe-metrics > div:last-child strong { color: var(--mint); }
+@media (max-width: 990px) {
+  .pe-fields { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .pe-toolbar { gap: 6px; }
+  .pe-toolbar button, #portfolioEditor .pe-toolbar .quiet { padding: 7px 9px; font-size: .8rem; }
+}
+@media (max-width: 780px) {
+  #portfolioEditor .pe-body { display: flex; flex-direction: column; }
+  .pe-rail { flex-direction: row; align-items: center; border: 0; border-bottom: 1px solid var(--rule); flex-shrink: 0; }
+  .pe-rail select { display: block; flex: 1; }
+  .pe-list { display: none; }
+  .pe-form { flex: 1; }
+  #portfolioEditor .pe-preview :is(th,td):is(:first-child,:last-child) { width: 100%; }
+  #portfolioEditor .pe-preview td:has(.pe-heading) { display: flex; }
+  #portfolioEditor .pe-preview td:has(.pe-heading)::before { display: block; align-self: start; }
+}
+@media (max-width: 575px) {
+  #portfolioEditor .pe-head, #portfolioEditor .pe-footer { padding-block: 10px; }
+  #portfolioEditor .pe-head h2 { font-size: 1.15rem; }
+  .pe-toolbar .pe-status { width: 100%; }
+  .pe-tabs { gap: 3px; justify-content: space-between; margin-block: 4px 12px; }
+  #portfolioEditor button, #portfolioEditor .quiet { font-size: clamp(.72rem, 2.8vw, .8rem); padding: 7px 8px; }
+  #portfolioEditor .pe-tabs button { font-size: .79rem; padding-inline: 1px; }
+  #portfolioEditor .pe-footer, #portfolioEditor .pe-flex { gap: 6px; }
+  .pe-form, .pe-preview { padding: 13px; }
+  .pe-impact { align-items: start; flex-direction: column; gap: 10px; }
+  .pe-impact > :last-child { max-width: none; text-align: left; }
+  .pe-fields { grid-template-columns: minmax(0, 1fr); }
+  .pe-metrics { gap: 8px; }
+  .pe-metrics strong { font-size: 1.14rem; }
+  .pe-metrics small { font-size: .76rem; }
+}
+@media (max-height: 550px) {
+  #portfolioEditor { overflow: auto; }
+  #portfolioEditor .pe-body { flex: none; }
+  .pe-rail { max-height: 500px; }
+  .pe-preview { overflow: visible; }
+}

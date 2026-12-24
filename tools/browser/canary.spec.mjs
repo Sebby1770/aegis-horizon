@@ -1,0 +1,74 @@
+import { test, expect } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import { canaryTrace } from "../../src/canary.js";
+import { createFleet } from "../../src/fleet-model.js";
+
+const stamp = "2026-12-24T08:00:00Z";
+const json = data => ({ name: "exercise.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(data)) });
+
+test("the portable canary replay steps through alerts, adjusts thresholds and exports an anonymous summary", async ({ page, context }) => {
+  const problems = [];
+  page.on("pageerror", e => problems.push(e.message));
+  await context.setOffline(true);
+  await page.goto(new URL("../../examples/command-center.html#canary", import.meta.url).href);
+  const room = page.locator("#canary");
+  await expect(room.locator("input[type=file]")).toHaveCount(0);
+  const signal = room.locator(".cm-verdict");
+  await expect(signal).toContainText("Stop rollout");
+  await expect(room.locator(".cm-stats")).toContainText("2,639");
+  await page.locator("#cmFirst").click();
+  await expect(page.locator("#cmCursor")).toHaveValue("9");
+  await expect(signal).toContainText("435");
+  await page.locator("#cmCursor").press("ArrowLeft");
+  await expect(signal).toContainText("Pause and inspect");
+  await room.getByRole("button", { name: "Step" }).click();
+  await expect(signal).toContainText("Stop rollout");
+  await page.locator("#cmConfirm").selectOption("3");
+  await expect(signal).toContainText("Pause and inspect");
+  await page.locator("#cmLimit").press("End");
+  await expect(room.locator(".cm-stats")).toContainText("T+14 min");
+  await page.locator("#cmProfile").selectOption("noisy");
+  await expect(signal).toContainText("Low sample");
+  await page.locator("#cmProfile").selectOption("healthy");
+  await expect(signal).toContainText("Within guardrails");
+  await expect(signal).toContainText("Hold the rollout");
+  await expect(page.locator("#cmFirst")).toBeDisabled();
+  const saved = page.waitForEvent("download");
+  await page.locator("#cmExport").click();
+  const report = JSON.parse(await readFile(await (await saved).path(), "utf8"));
+  expect(report).toMatchObject({ advisoryOnly: true, firstStop: null, lastSignal: "clear", releaseStatus: "hold" });
+  expect(JSON.stringify(report)).not.toMatch(/auth-241|Global Sign-in|Identity SRE/);
+  await page.locator("#cmPlay").click();
+  await expect(page.locator("#cmPlay")).toHaveText("Pause");
+  await page.locator('.room-nav [href="#overview"]').click();
+  await expect(page.locator("#cmPlay")).toHaveText("Play");
+  expect(problems).toEqual([]);
+});
+
+test("a scoped operational trace ages in place and cannot cross release boundaries", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", e => errors.push(e.message));
+  await page.clock.install({ time: new Date(stamp) });
+  await page.goto("/#canary");
+  const [first, second] = createFleet(stamp);
+  await page.locator("#loadData").click();
+  await page.locator("#fleetFiles").setInputFiles([first, second].map((s, i) =>
+    ({ ...json({ ...s, synthetic: false, evidence: [] }), name: "release-" + i + ".json" })));
+  await page.locator("#confirmLoad").click();
+  await page.locator('.room-nav [href="#canary"]').click();
+  await expect(page.locator("#cmProfile")).toBeHidden();
+  await expect(page.locator("#cmExport")).toBeDisabled();
+  const trace = { ...canaryTrace(first, stamp, "healthy"), synthetic: false };
+  const picker = page.locator("#cmImport");
+  await picker.setInputFiles(json(trace));
+  await expect(page.locator(".cm-verdict")).toContainText("Within guardrails");
+  await page.clock.fastForward(195000);
+  await expect(page.locator(".cm-issue")).toContainText("over three minutes old");
+  await expect(page.locator(".cm-verdict")).toContainText("Pause and inspect");
+  await page.locator("#servicePicker").selectOption("1");
+  await expect(page.locator(".cm-dashboard")).toBeHidden();
+  await picker.setInputFiles(json(trace));
+  await expect(page.locator(".cm-issue")).toContainText("matching release");
+  await expect(page.locator("#cmExport")).toBeDisabled();
+  expect(errors).toEqual([]);
+});
