@@ -1,31 +1,46 @@
-# Aegis Horizon 5.0
+# Aegis Horizon 6.0
 
-**Would you spend four extra engineer-days to get two more releases ready for review?**
+**Which releases can you get ready with eight engineer-days, and what would make you stop the rollout?**
 
-Aegis Horizon is a local-first release planning workspace. It connects the engineering budget to release evidence, review schedules and incident response. Start with six synthetic services, or load up to twelve releases from your own files.
+Aegis Horizon is a local-first workspace for release planning. Build a portfolio, compare the work each team could do, then stress the proposal and replay a canary against a control group. Start with six synthetic services or [enter your own inputs](docs/portfolio-editor.md) for up to twelve releases.
 
-[**Open Release command**](https://sebby1770.github.io/aegis-horizon/) · [Watch the tour](examples/command-tour.mp4) · [View the decision meeting](examples/decision-meeting.pdf) · [Download the offline exercise](examples/command-center.html)
+[**Open Release command**](https://sebby1770.github.io/aegis-horizon/) · [Watch the tour](examples/command-tour.mp4) · [Read the decision meeting](examples/decision-meeting.pdf) · [Download the offline exercise](examples/command-center.html)
 
 [![Portfolio overview showing three holds and six releases connected to three upstream services.](assets/command-preview.png)](https://sebby1770.github.io/aegis-horizon/)
 
-## A decision you can reproduce
+## Where two engineer-days go
 
-The team has eight engineer-days. Its first proposal brings all six services under their individual failure limits. Three still need evidence. Prioritizing review gets two more to the table, with a higher modeled failure count.
+Suppose four releases need to be eligible for owner review, five must stay within their failure limits, and the sum of modeled failures must stay at or below 118,000. The cheapest of the three preset strategies to reach those goals takes **ten engineer-days**. Searching all 576 feasible combinations finds a way to do it in **eight**.
 
-| Strategy | Engineer-days | Modeled failures | Within limit | Eligible for owner review |
+[Open Compare plans](https://sebby1770.github.io/aegis-horizon/#compare) and choose **Find a missed option → Preview in B → Use plan B**. The proposal isolates the rollout cohorts for Global Sign-in and Catalog search. Card payments remains over its limit. The original proposal is still in B.
+
+| Six-service exercise | Engineer-days | Modeled failures | Within limit | Eligible for owner review |
 | --- | ---: | ---: | ---: | ---: |
 | Current releases | 0 | 508,000 | 4 of 6 | 3 of 6 |
 | Meet more limits | 8 | 180,000 | 6 of 6 | 3 of 6 |
 | Reduce failures | 8 | 113,000 | 5 of 6 | 3 of 6 |
 | Prioritize review | 8 | 355,000 | 6 of 6 | 5 of 6 |
+| **Custom allocation** | **8** | **118,000** | **5 of 6** | **4 of 6** |
 | Meet more limits with four additional days | 12 | 70,000 | 6 of 6 | 5 of 6 |
 
-1. Open [Compare plans](https://sebby1770.github.io/aegis-horizon/#compare). The default goals call for five eligible releases, six within limit and at most 180,000 failures. The first match among 219 budget and strategy combinations is **12 engineer-days**.
-2. Choose **Preview in B** and then **Use plan B**. The proposal isolates Global Sign-in, Card payments and Catalog search. The original plan is still available in B.
-3. Open **Evidence desk**. Mobile orders has expired observations. Test a renewal to see what could change, then open **Launch windows**. Only the five eligible cases appear on the tentative calendar.
-4. Choose **Present** for a five-part meeting using the working proposal. **Briefing** prints a [one-page summary](examples/portfolio-brief.pdf) with owner actions. **Export → Save planning session** keeps both strategies and the full inputs for later.
+- **Impact ranking** shows the contribution of each release. In **Allocation**, change individual actions or lock a release to its current configuration. The solver respects each team’s capacity and the shared budget.
+- **Evidence desk** explains why meeting a numerical limit can still leave a release on hold. **Launch windows** schedules eligible cases around conflicts and evidence expiry.
+- **Present** opens a five-part decision meeting. **Briefing** generates a [one-page summary](examples/portfolio-brief.pdf) with owner actions. **Export → Save planning session** keeps the inputs and both plans for later.
 
-The exercise replays scoped synthetic observations when a team isolates a cohort. Operational inputs require evidence for the actual release and mode. Eligibility always requires an owner decision before launch. Portfolio totals add upper estimates from separate fault scenarios. They do not predict incident frequency, simultaneous failures or unique affected users.
+The exercise replays synthetic exposure observations for isolation. Operational inputs require evidence for the actual release and mode. Portfolio totals add upper estimates from separate fault scenarios. They do not predict incident frequency, simultaneous failures or unique users affected. An owner still has to make the release decision.
+
+## How much headroom is left?
+
+Start a fresh [Stress sweep](https://sebby1770.github.io/aegis-horizon/#sweep) with the default eight-day plan. Select **Proposed → Test last fit**. At 12.50% more traffic, Global Sign-in reaches its 45,000 limit exactly. **Test next breach** raises traffic to 12.51% and the estimate to 45,004. Open **Review** to inspect that case or narrow the sweep to a shared dependency.
+
+## When should the rollout stop?
+
+Open [Canary monitor](https://sebby1770.github.io/aegis-horizon/#canary) and select **First stop**. At minute ten, 220 of 10,000 canary requests failed against 17 of 10,000 controls. The difference has exceeded one percentage point for two consecutive minutes.
+
+[![Canary replay with the first stop signal at ten minutes and a side-by-side comparison of canary and control failure rates.](assets/canary-preview.png)](https://sebby1770.github.io/aegis-horizon/#canary)
+
+The synthetic trace contains 435 canary failures by the first stop and another 2,639 afterward. It cannot establish how many a rollback would have prevented. The full workspace accepts [paired local telemetry](docs/canary.md) for the matching release. The monitor cannot approve a release or trigger a rollout.
+
 
 ## When two teams have to restore six services
 
@@ -37,17 +52,17 @@ Dispatching in list order gives 282,750 modeled failures. Minimizing failures cu
 
 ## Work offline or automate the comparison
 
-On GitHub, choose **Download raw file** for the [portable command center](examples/command-center.html). Open the HTML file in a browser. All eight views run locally with synthetic inputs. Use the full workspace for importing releases, saving planning sessions and handing a proposal to an independent review.
+On GitHub, choose **Download raw file** for the [portable command center](examples/command-center.html). Open the HTML file in a browser. All ten views run locally with synthetic inputs. Use the full workspace for importing releases, saving planning sessions and handing a proposal to an independent review.
 
-The [planning CLI](docs/plan-releases.md) reproduces the exercise at the fixture’s original observation time. It reports a four-day shortfall and exits with status 1. Set `--days 12` with the same goals to see the qualifying plan.
+The [planning CLI](docs/plan-releases.md) reproduces the exercise at the fixture’s original observation time. This command returns the eight-day allocation. Omit `--exact` to see the two-day shortfall when restricted to presets.
 
 ```sh
 node tools/plan-releases.mjs examples/fleet.json --exercise \
   --as-of 2026-12-17T00:00:00.000Z --days 8 \
-  --minimum-eligible 5 --minimum-within 6 --max-failures 180000 --human
+  --minimum-eligible 4 --minimum-within 5 --max-failures 118000 --exact --human
 ```
 
-[Planning guide](docs/command-center.md) · [Evidence desk](docs/evidence-desk.md) · [Launch windows](docs/launch-waves.md) · [Incident room](docs/incident-room.md) · [Read-only CI checks](docs/check-releases.md) · [Signed reviews](docs/release-review.md) · [Data flow](docs/data-flow.md)
+[Planning guide](docs/command-center.md) · [Portfolio editor](docs/portfolio-editor.md) · [Stress sweep](docs/stress-sweep.md) · [Canary monitor](docs/canary.md) · [Evidence desk](docs/evidence-desk.md) · [Launch windows](docs/launch-waves.md) · [Incident room](docs/incident-room.md) · [Read-only CI checks](docs/check-releases.md) · [Signed reviews](docs/release-review.md) · [Data flow](docs/data-flow.md)
 
 ## Review a single release
 

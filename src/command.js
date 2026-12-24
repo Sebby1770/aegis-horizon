@@ -1,6 +1,6 @@
 import { bindCommandFiles } from "./command-files.js";
 import { $, download, notify, now } from "./review-view.js";
-import { createFleet, objectives, planFleet } from "./fleet-model.js";
+import { createFleet, strategyNames, planFleet } from "./fleet-model.js";
 import { createAssuranceLab } from "./assurance-lab.js";
 import { createRolloutReplay } from "./rollout-replay.js";
 import { openWorkingReview } from "./review-handoff.js";
@@ -11,9 +11,13 @@ import { createComparison } from "./strategy.js";
 import { createWaves } from "./launch-waves.js";
 import { createEvidenceDesk } from "./evidence-desk.js";
 import { createIncidentRoom } from "./incident-room.js";
+import { createCanary } from "./canary.js";
+import { createStressSweep } from "./stress-sweep.js";
+import { createEditor } from "./portfolio-editor.js";
 import { createCouncil, renderPrompt } from "./council.js";
 
 const titles = { overview: "Release command", allocation: "Allocation", compare: "Compare plans",
+  sweep: "Stress sweep", canary: "Canary monitor",
   evidence: "Evidence desk", waves: "Launch windows", stress: "Stress test", replay: "Rollout replay", incident: "Incident room" };
 const tabs = Object.keys(titles);
 const defaults = () => ({ days: 8, objective: "limits", locked: [] });
@@ -32,7 +36,10 @@ const planner = createPlanner($("allocation"), updatePlan, openReview, () => {
   setView(true);
   location.hash = "overview";
 });
-const controls = { select };
+const controls = { select, ranked: false };
+for (const [id, ranked] of [["mapView", false], ["rankView", true]]) {
+  $(id).onclick = () => { controls.ranked = ranked; render(); };
+}
 const comparison = createComparison($("compare"), update => {
   proposed = true;
   updatePlan(update);
@@ -42,7 +49,19 @@ const waves = createWaves($("waves"), openReview);
 const evidence = createEvidenceDesk($("evidence"), openReview);
 const incident = createIncidentRoom($("incident"));
 const council = createCouncil($("meeting"));
-const portfolioViews = { evidence, waves, incident };
+const sweep = createStressSweep($("sweep"), openReview);
+const canary = createCanary($("canary"));
+const portfolioViews = { evidence, waves, sweep, incident };
+if ($("editPortfolio")) {
+  const editor = createEditor($("portfolioEditor"), scenarios => load(scenarios));
+  $("editPortfolio").onclick = () => {
+    replay.pause();
+    incident.pause();
+    canary.pause();
+    refresh();
+    editor.open(plan);
+  };
+}
 const filters = { query: "", status: "all" };
 
 function showRelease() {
@@ -59,8 +78,10 @@ function openReview(scenario) {
 }
 
 function updatePlan(update) {
-  settings = { ...settings, ...update };
-  plan = planFleet(releases, now(), settings);
+  const next = { ...settings, ...update };
+  if (next.objective !== "custom") delete next.actions;
+  plan = planFleet(releases, now(), next);
+  settings = next;
   render();
 }
 
@@ -81,14 +102,14 @@ function select(index, focus = false) {
 
 function render() {
   $("pageTitle").textContent = titles[active];
-  $("activeStrategy").textContent = objectives[settings.objective];
+  $("activeStrategy").textContent = strategyNames[settings.objective];
   $("activeCapacity").textContent = plan.daysUsed + " / " + settings.days + " days · " + settings.locked.length + " locked";
   $("sourceBadge").textContent = releases[0].synthetic ? "Synthetic exercise" : "Imported data";
   $("releaseCount").textContent = releases.length + (releases.length === 1 ? " release" : " releases");
   $("showBase").setAttribute("aria-pressed", String(!proposed));
   $("showPlan").setAttribute("aria-pressed", String(proposed));
   picker.value = String(selected);
-  const detail = active === "stress" || active === "replay";
+  const detail = active === "stress" || active === "replay" || active === "canary";
   picker.parentNode.hidden = !detail;
   const host = detail || Object.hasOwn(portfolioViews, active) ? picker.parentNode.parentNode : mapHead;
   if (scenarioToggle.parentNode !== host) host.insertBefore(scenarioToggle, host === mapHead ? null : $("presentMeeting"));
@@ -101,6 +122,7 @@ function render() {
   if (active === "allocation") planner.render(plan, settings);
   if (active === "compare") comparison.render(plan, settings);
   portfolioViews[active]?.render(plan, proposed);
+  if (active === "canary") canary.render(...showRelease());
   if (active === "stress") lab.render(...showRelease());
   if (active === "replay") replay.render(...showRelease());
   if ($("council").open) renderBrief(plan, settings);
@@ -123,6 +145,7 @@ function navigate() {
   }
   replay.pause();
   incident.pause();
+  canary.pause();
   plan = planFleet(releases, now(), settings);
   render();
   if (hash !== "content") window.scrollTo(0, 0);
@@ -131,13 +154,15 @@ function navigate() {
 function load(scenarios, session) {
   releases = scenarios;
   settings = session?.settings ?? defaults();
+  controls.ranked = false;
   comparison.reset(session?.comparison);
+  canary.reset();
   for (const view of Object.values(portfolioViews)) view.reset();
   selected = 0;
   proposed = false;
   filters.query = $("filterText").value = "";
   filters.status = $("filterStatus").value = "all";
-  picker.replaceChildren(...releases.map((row, i) => new Option(row.service + " · " + row.build, i)));
+  picker.replaceChildren(...releases.map((row, i) => new Option(row.service + " · " + row.build + " · " + row.environment, i)));
   notify();
   location.hash = "overview";
   navigate();
@@ -156,7 +181,7 @@ function refresh() {
       a.evidence.some((e, j) => e.status !== b.evidence[j]?.status);
   }));
   plan = next;
-  if (changed || active === "evidence" || active === "waves") render();
+  if (changed || active === "evidence" || active === "waves" || active === "canary") render();
   else if (active === "compare") comparison.recheck(next);
 }
 picker.onchange = () => select(+picker.value);
@@ -170,12 +195,14 @@ $("filterStatus").onchange = e => { filters.status = e.target.value; render(); }
 $("presentMeeting").onclick = () => {
   replay.pause();
   incident.pause();
+  canary.pause();
   refresh();
   council.open(plan, settings, () => { proposed = true; render(); });
 };
 $("presentPortfolio").onclick = () => {
   replay.pause();
   incident.pause();
+  canary.pause();
   refresh();
   renderBrief(plan, settings);
   $("council").showModal();
@@ -186,8 +213,8 @@ for (const button of document.querySelectorAll("[data-dismiss]")) button.onclick
 window.addEventListener("hashchange", navigate);
 window.addEventListener("focus", refresh);
 window.setInterval(refresh, 30000);
-document.addEventListener("visibilitychange", () => { if (document.hidden) { replay.pause(); incident.pause(); } else refresh(); });
-picker.replaceChildren(...releases.map((row, i) => new Option(row.service + " · " + row.build, i)));
+document.addEventListener("visibilitychange", () => { if (document.hidden) { replay.pause(); incident.pause(); canary.pause(); } else refresh(); });
+picker.replaceChildren(...releases.map((row, i) => new Option(row.service + " · " + row.build + " · " + row.environment, i)));
 navigate();
 bindCommandFiles({ getPlan: () => { refresh(); return plan; }, load,
   getSettings: () => ({ settings, comparison: comparison.settings(settings) }) });
@@ -202,7 +229,7 @@ const matches = $("jumpResults");
 function searchWorkspace() {
   const query = jump.value.toLowerCase().trim();
   const views = tabs.map(id => ({ name: id === "overview" ? "Overview" : titles[id], hint: "View", id }));
-  const items = releases.map((s, i) => ({ name: s.service, hint: s.build + " · " + s.owner, id: "overview", i }));
+  const items = releases.map((s, i) => ({ name: s.service, hint: s.build + " · " + s.environment + " · " + s.owner, id: "overview", i }));
   const results = [...views, ...items].filter(item => (item.name + " " + item.hint).toLowerCase().includes(query));
   matches.replaceChildren(...results.map(({ name, hint, id, i }) => {
     const control = document.createElement("button");

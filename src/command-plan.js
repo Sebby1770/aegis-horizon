@@ -1,5 +1,5 @@
 import { $, button, details, element, modes, num, range, table, when } from "./review-view.js";
-import { MAX_DAYS, objectives, planFleet, withinLimit } from "./fleet-model.js";
+import { MAX_DAYS, objectives, planFleet, strategyNames, withinLimit } from "./fleet-model.js";
 
 
 const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumSignificantDigits: 3 });
@@ -27,10 +27,12 @@ function describe(row) {
   return changes.length ? changes.join(" · ") : option.label;
 }
 function alternatives(plan, settings) {
-  return Object.fromEntries(Object.keys(objectives).map(objective => [objective,
+  const plans = Object.fromEntries(Object.keys(objectives).map(objective => [objective,
     objective === settings.objective ? plan :
       planFleet(plan.rows.map(row => row.scenario), plan.rows[0].result.asOf, { ...settings, objective })
   ]));
+  if (settings.objective === "custom") plans.custom = plan;
+  return plans;
 }
 
 function synopsis(plans, settings) {
@@ -62,12 +64,12 @@ function chart(container, plans, settings) {
   const height = 216;
   const left = 53, right = width - 22, bottom = height - 27, top = 14;
   const peak = Math.max(1, plan.totals.before);
-  const limit = Math.max(settings.days, ...Object.values(plans).map(lastChange), 8);
+  const limit = Math.max(settings.days, ...Object.keys(objectives).map(key => lastChange(plans[key])), 8);
   const x = i => left + (right - left) * i / limit;
   const y = n => bottom - (bottom - top) * n / peak;
   const plot = svg("svg", { width: "100%", height, role: "img",
     "aria-label": "Modeled failed requests by available engineer-days. At " + settings.days +
-      " days. " + Object.entries(plans).map(([key, p]) => objectives[key] + " " + num(p.totals.after)).join(", ") });
+      " days. " + Object.entries(plans).map(([key, p]) => strategyNames[key] + " " + num(p.totals.after)).join(", ") });
   for (let i = 0; i <= 4; i++) {
     const value = Math.round(i / 4 * peak);
     plot.append(svg("line", { x1: left, x2: right, y1: y(value), y2: y(value), stroke: "#2b3b4d" }),
@@ -92,7 +94,12 @@ function chart(container, plans, settings) {
   const secondary = Object.keys(plans).filter(key => key !== settings.objective);
   line(plans[secondary[0]].frontier, "#7edfff", false);
   line(plans[secondary[1]].frontier, "#d1adff", false);
-  line(plan.frontier, "#72efbd", true);
+  if (plan.frontier) line(plan.frontier, "#72efbd", true);
+  else {
+    line(plans[secondary[2]].frontier, "#ffbc82", false);
+    plot.append(svg("circle", { cx: x(settings.days), cy: y(plan.totals.after), r: 7,
+      fill: "#72efbd", stroke: "#09141e", "stroke-width": 2 }));
+  }
   container.replaceChildren(plot);
   container.dataset.limit = limit;
 }
@@ -124,8 +131,9 @@ export function createPlanner(host, update, openReview, showMap) {
     return option;
   });
   const strategy = element("p", null, "strategy");
+  const start = element("span", "0 days");
   const controls = group("surface plan-setup", element("h2", "Allocate capacity"), label, slider,
-    group("scale", element("span", "0 days"), end), objectivesPanel, strategy);
+    group("scale", start, end), objectivesPanel, strategy);
   const plot = group("frontier");
   const legend = group("plan-legend");
   const numbers = group("plan-measures");
@@ -146,7 +154,7 @@ export function createPlanner(host, update, openReview, showMap) {
   plot.onclick = event => {
     const rect = plot.getBoundingClientRect();
     const fraction = Math.max(0, Math.min(1, (event.clientX - rect.left - 53) / (rect.width - 75)));
-    update({ days: Math.round(fraction * Number(plot.dataset.limit)) });
+    update({ days: Math.max(+slider.min, Math.round(fraction * Number(plot.dataset.limit))) });
   };
 
   function render(plan, settings) {
@@ -154,6 +162,9 @@ export function createPlanner(host, update, openReview, showMap) {
     const { totals: t, daysUsed, rows } = plan;
     const size = rows.length;
     data = [plans, settings];
+    const custom = settings.objective === "custom";
+    slider.min = custom ? daysUsed : 0;
+    start.textContent = slider.min + " days";
     slider.max = Math.max(8, 6 * size, settings.days);
     slider.value = settings.days;
     end.textContent = slider.max + " days";
@@ -164,38 +175,64 @@ export function createPlanner(host, update, openReview, showMap) {
       item.setAttribute("aria-pressed", String(current));
       item.lastChild.textContent = totals.eligibleAfter + " eligible · " + totals.withinAfter + "/" + size + " within · " + num(totals.after) + " failures";
     }
-    strategy.textContent = synopsis(plans, settings);
+    strategy.textContent = (custom ? "Custom allocation. Change actions below or choose a preset. " : "") + synopsis(plans, settings);
     legend.replaceChildren(...objectiveButtons.map(item => element("span", item.firstChild.textContent,
       item.dataset.objective === settings.objective ? "active" : "")));
     legend.querySelectorAll("span:not(.active)")[1].style.color = "#d1adff";
+    if (custom) {
+      legend.children[2].style.color = "#ffbc82";
+      legend.append(element("span", "Custom", "active"));
+    }
     chart(plot, plans, settings);
     numbers.replaceChildren(measure("Effort used", daysUsed + " / " + settings.days + "d"),
       measure("Fewer failures", num(t.before - t.after)), measure("Within limit", t.withinAfter + " / " + size),
       measure("Eligible", t.eligibleAfter + " / " + size));
-    explanation.textContent = "Lock a release to preserve its original plan. Numerical improvements still require scoped evidence. " +
+    explanation.textContent = "Choose actions to customize the plan. Locks preserve the current release. Changes must fit the budget. " +
       settings.locked.length + " locked.";
     const focused = document.activeElement?.dataset.lock;
+    const editing = document.activeElement?.dataset.action;
+    const selected = rows.map(row => row.option.id);
     const lines = rows.map(({ scenario, result, proposed, projected, option }, index) => {
       const lock = element("input");
       lock.type = "checkbox";
       lock.dataset.lock = index;
       lock.checked = settings.locked.includes(index);
-      lock.setAttribute("aria-label", "Lock " + scenario.service + " / " + scenario.build);
-      lock.onchange = () => update({ locked: lock.checked ? [...settings.locked, index] : settings.locked.filter(i => i !== index) });
-      const name = group("node-text", element("strong", scenario.service), element("small", scenario.owner));
+      lock.setAttribute("aria-label", "Lock " + scenario.service + " / " + scenario.build + " / " + scenario.environment);
+      lock.onchange = () => {
+        const locked = lock.checked ? [...settings.locked, index] : settings.locked.filter(i => i !== index);
+        if (custom && lock.checked) selected[index] = "current";
+        update(custom ? { locked, actions: selected } : { locked });
+      };
+      const name = group("node-text", element("strong", scenario.service), element("small", scenario.build + " · " + scenario.environment), element("small", scenario.owner));
       const proof = group("plan-check", flag(projected));
       if (projected.reasons.length && projected.status !== "defer") {
         proof.append(details("Reasons", ...projected.reasons.map(item => element("p", item))));
       }
-      const change = group("node-text", element("span", option.label), element("small",
+      const select = element("select");
+      select.dataset.action = index;
+      select.setAttribute("aria-label", "Action for " + scenario.service + " / " + scenario.build + " / " + scenario.environment);
+      for (const choice of plan.menus[index]) {
+        const exceeds = daysUsed - option.days + choice.days > settings.days;
+        const item = new Option(choice.label + " · " + choice.days + "d" + (exceeds ? " (over budget)" : ""), choice.id);
+        item.disabled = exceeds;
+        select.add(item);
+      }
+      select.value = option.id;
+      select.disabled = lock.checked || select.options.length === 1;
+      select.onchange = () => {
+        selected[index] = select.value;
+        update({ objective: "custom", actions: selected });
+      };
+      const change = group("node-text", select, element("small",
         modes[proposed.mode] + " · " + num(proposed.recoveryMin) + " min"));
       const budget = withinLimit(projected) ? "Within limit" : projected.status === "defer" ? "Deferred" : "Over or exhausted";
       const forecast = group("node-text", element("strong", failures(projected)), element("small", budget));
       const open = button("Review ↗", () => openReview(proposed), "link");
-      open.setAttribute("aria-label", "Review proposal for " + scenario.service);
+      open.setAttribute("aria-label", "Review proposal for " + scenario.service + " / " + scenario.build + " / " + scenario.environment);
       return [lock, name, change, num(option.days), failures(result), forecast, proof, open];
     });
     tableHost.replaceChildren(table(["Lock", "Release", "Intervention", "Days", "Current", "Proposed", "Evidence & policy", "Open"], lines));
+    if (editing !== undefined) tableHost.querySelector('[data-action="' + editing + '"]')?.focus({ preventScroll: true });
     if (focused !== undefined) tableHost.querySelector('[data-lock="' + focused + '"]')?.focus({ preventScroll: true });
   }
   return { render };
@@ -205,10 +242,10 @@ export function renderBrief(plan, settings) {
   const { rows, totals: t, daysUsed } = plan;
   const count = rows.length;
   const change = t.before - t.after;
-  const headline = change ? num(change) + " fewer modeled failures" : "No further reduction at this capacity";
+  const headline = change ? num(change) + " fewer modeled failures" : "No reduction in modeled failures";
   const context = rows[0].scenario.synthetic ? "Synthetic exercise" : "Imported inputs";
   const stamp = rows[0].result.asOf;
-  const top = element("p", "Aegis Horizon 5.0   /   " + context + "   /   " + when(stamp) + "   /   " + objectives[settings.objective], "eyebrow");
+  const top = element("p", "Aegis Horizon 6.0   /   " + context + "   /   " + when(stamp) + "   /   " + strategyNames[settings.objective], "eyebrow");
   const summary = element("h2", headline);
   const score = group("plan-measures", measure("Engineer-days", daysUsed + " / " + settings.days),
     measure("Proposed impact", num(t.after)), measure("Within limit", t.withinAfter + " / " + count),
@@ -220,7 +257,7 @@ export function renderBrief(plan, settings) {
     const missing = ["scope", "recovery"].filter(claim => !evidence.has(claim));
     const reason = p.status === "defer" ? "Set a new review date" :
       missing.length ? "Verify " + missing.join(" and ") : p.reasons[0] ?? "Confirm stop conditions";
-    const release = group("node-text", element("strong", s.service), element("small", s.owner + " · " + s.build));
+    const release = group("node-text", element("strong", s.service), element("small", s.owner + " · " + s.build + " · " + s.environment));
     const statusCell = group("node-text", flag(p), element("small", reason));
     return [release, describe(row) + lock, option.days, failures(r), failures(p), num(p.cap), statusCell];
   });

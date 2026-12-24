@@ -10,9 +10,10 @@ const output = "examples/command-center.html";
 const modules = new Map();
 for (const name of ["command", "command-plan", "decision-map", "fleet-model", "review-view", "release-model",
   "assurance-lab", "rollout-replay", "portfolio-ops", "strategy", "evidence-desk", "incident-room",
-  "launch-waves", "council"]) {
+  "launch-waves", "council", "frontier", "stress-sweep", "canary"]) {
   modules.set(name, await read("src/" + name + ".js"));
 }
+modules.set("portfolio-editor", "export function createEditor() {}");
 modules.set("command-files", `
 import { $, download, now } from "./review-view.js";
 import { createFleet, fleetFile } from "./fleet-model.js";
@@ -70,6 +71,7 @@ replace(/<\/head>/, `  <style>
   </style>
 </head>`);
 html = html.replaceAll("./assets/aegis-mark.svg", mark);
+replace(/<link rel="stylesheet" href="\.\/src\/portfolio-editor\.css">\s*/, "");
 for (const [tag, file] of html.matchAll(/<link rel="stylesheet" href="\.\/(src\/[a-z-]+\.css)">/g)) {
   const css = await read(file);
   html = html.replace(tag, () => "<style>\n" + css + "</style>");
@@ -78,6 +80,7 @@ replace(/<nav aria-label="Workspaces">[\s\S]*?<\/nav>/, '<span class="eyebrow">O
 replace(/<button id="loadData"[\s\S]*?<button id="openExport".*?<\/button>/,
   `<button class="quiet" id="resetDemo">Reset</button>
         <button class="quiet" id="savePlan" title="Save proposed release inputs as JSON">Save plan</button>`);
+replace(/<dialog id="portfolioEditor".*?<\/dialog>\s*/, "");
 replace(/<dialog id="dataDialog"[\s\S]*?<\/dialog>\s*/, "");
 replace(/<dialog id="exportDialog"[\s\S]*?<\/dialog>\s*/, "");
 replace(/<footer>[\s\S]*?<\/footer>/,

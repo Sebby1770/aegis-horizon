@@ -1,5 +1,14 @@
 # Changelog
 
+## [6.0.0] — 2026-12-24
+
+- Search all feasible allocations under team limits and locks. Compare the smallest budget with the three presets, preview individual trade-offs, and change work release by release. Restore custom allocations in version 2 planning sessions.
+- Rank releases by reduction in modeled failures, with current and proposed values on one scale and a threshold marker per row.
+- Build or revise a portfolio in the browser and review the effects on scoped evidence before replacing the working inputs.
+- Stress a portfolio or one dependency across 49 traffic and recovery combinations. Find the first increase in traffic that breaks a limit and open that case in release review.
+- Compare paired canary and control samples, replay the first stop signal and export a decision trace. No rollout or rollback is executed.
+- Extend the offline command center and the read-only CLI. The signed evaluator and journal format are unchanged.
+
 ## [5.0.0] — 2026-12-21
 
 - Compare independent engineering plans with separate locks. Prioritize release eligibility or search 219 budget and objective combinations for the least effort that meets a set of targets.

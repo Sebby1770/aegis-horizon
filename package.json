@@ -1,6 +1,6 @@
 {
   "name": "aegis-horizon",
-  "version": "5.0.0",
+  "version": "6.0.0",
   "description": "Plan releases across services, rehearse rollback, verify scoped evidence and replay signed decisions locally.",
   "type": "module",
   "scripts": {

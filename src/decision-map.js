@@ -115,10 +115,10 @@ function drawMap(data, selected, select) {
       const control = button("", () => select(i, matchMedia("(max-width: 960px)").matches), "service-node " + r.status);
       control.dataset.focus = "service-" + i;
       control.setAttribute("aria-pressed", String(i === selected));
-      control.setAttribute("aria-label", s.service + " / " + s.build + " · " + statusName[r.status] + " · " +
+      control.setAttribute("aria-label", s.service + " / " + s.build + " / " + s.environment + " · " + statusName[r.status] + " · " +
         failures(r) + " modeled failures · " + (name ?? "No upstream listed"));
       control.append(gauge(r), group("node-text", element("strong", s.service),
-        element("small", s.build + " · " + range(r.exposureMinPct, r.exposurePct) + "% exposed")),
+        element("small", s.build + (data.some(item => item.s !== s && item.s.service === s.service && item.s.build === s.build) ? " / " + s.environment : "") + " · " + range(r.exposureMinPct, r.exposurePct) + "% exposed")),
         element("span", short.format(r.impact), "node-amount"));
       left.append(control);
       const width = 1.7 + Math.sqrt(r.impact / max) * 10;
@@ -180,9 +180,20 @@ function renderSelected({ s, r }, index, size, proposed) {
     element("p", reason, "decision-reason"));
 }
 
-export function renderOverview(plan, selected, proposed, filters, { select }) {
+export function renderOverview(plan, selected, proposed, filters, { select, ranked }) {
   const rows = plan.rows.map(row => proposed ? { s: row.proposed, r: row.projected } : { s: row.scenario, r: row.result });
-  drawMap(rows, selected, select);
+  $("mapView").setAttribute("aria-pressed", String(!ranked));
+  $("rankView").setAttribute("aria-pressed", String(ranked));
+  $("releaseMap").hidden = $("mapKey").hidden = ranked;
+  $("impactRank").hidden = !ranked;
+  if (ranked) {
+    observer?.disconnect();
+    $("releaseMap").replaceChildren();
+    rankImpact(plan, selected, select);
+  } else {
+    $("impactRank").replaceChildren();
+    drawMap(rows, selected, select);
+  }
   renderSelected(rows[selected], selected, rows.length, proposed);
   const list = [];
   rows.forEach(({ s, r }, index) => {
@@ -198,10 +209,57 @@ export function renderOverview(plan, selected, proposed, filters, { select }) {
     };
     const flag = chip(r.status);
     flag.title = verdicts[r.status];
-    list.push([group("node-text", service, element("small", s.build + " · " + s.owner)), upstream(s) ?? "—",
+    list.push([group("node-text", service, element("small", s.build + " · " + s.environment + " · " + s.owner)), upstream(s) ?? "—",
       failures(r), num(r.cap), flag, link]);
   });
   $("releaseTable").replaceChildren(list.length ? table(
     ["Release", "Primary upstream", "Modeled failures", "Limit", "Status", "Explore"], list)
     : element("p", "No releases match these filters.", "sub"));
+}
+
+// Both bars in every row use one scale. Show extreme limits as out of
+// range instead of compressing all the modeled values into a few pixels.
+function rankImpact(plan, selected, select) {
+  const host = $("impactRank");
+  const focus = host.contains(document.activeElement) ? document.activeElement.dataset.rank : null;
+  const ranked = plan.rows.map(({ scenario, result, projected }, index) => ({
+    scenario, index, before: result.impact, after: projected.impact, limit: result.cap,
+    reduction: result.impact - projected.impact
+  })).sort((a, b) => b.reduction - a.reduction || b.before - a.before || a.index - b.index);
+  const scale = Math.max(1, ...ranked.map(r => Math.max(r.before, r.after)));
+  const total = plan.totals.before - plan.totals.after;
+  const top = ranked[0];
+  const intro = group("rank-summary", element("strong", total ?
+    top.scenario.service + " accounts for " + pct(Math.round(1000 * top.reduction / total) / 10) + " of the reduction" :
+    "No change in modeled failures"),
+  element("small", "Upper estimates by release · common scale from 0 to " + num(scale)));
+  const legend = group("legend", element("span", "Current", "key rank-base"), element("span", "Proposed", "key eligible"),
+    element("span", "Limit in range", "rank-tick"));
+  const list = group("rank-list");
+  for (const { scenario, index, before, after, reduction, limit } of ranked) {
+    const row = button("", () => select(index, matchMedia("(max-width: 960px)").matches), "rank-row");
+    row.dataset.rank = index;
+    row.setAttribute("aria-pressed", String(index === selected));
+    row.setAttribute("aria-label", scenario.service + " / " + scenario.build + " / " + scenario.environment + " · " + num(before) + " current · " +
+      num(after) + " proposed · " + num(limit) + " limit · reduction " + num(reduction));
+    const bars = group("rank-bars");
+    for (const amount of [before, after]) {
+      const bar = element("i");
+      bar.style.width = (100 * amount / scale) + "%";
+      bars.append(bar);
+    }
+    if (limit <= scale) {
+      const tick = element("b");
+      tick.style.left = 100 * limit / scale + "%";
+      bars.append(tick);
+    }
+    const repeated = ranked.some(item => item.index !== index && item.scenario.service === scenario.service);
+    const name = group("node-text", element("strong", scenario.service + (repeated ? " · " + scenario.build + " / " + scenario.environment : "")),
+      element("small", num(before) + " → " + num(after)));
+    row.append(name, bars, group("rank-delta", element("strong", reduction ? "−" + num(reduction) : "No change"),
+      element("small", num(limit) + " limit")));
+    list.append(row);
+  }
+  host.replaceChildren(intro, list, legend);
+  if (focus) host.querySelector('[data-rank="' + focus + '"]')?.focus({ preventScroll: true });
 }
