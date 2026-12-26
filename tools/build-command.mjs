@@ -10,7 +10,7 @@ const output = "examples/command-center.html";
 const modules = new Map();
 for (const name of ["command", "command-plan", "decision-map", "fleet-model", "review-view", "release-model",
   "assurance-lab", "rollout-replay", "portfolio-ops", "strategy", "evidence-desk", "incident-room",
-  "launch-waves", "council", "frontier", "stress-sweep", "canary"]) {
+  "launch-waves", "council", "frontier", "stress-sweep", "canary", "rollout-stages", "reserve", "portfolio-report", "outlook"]) {
   modules.set(name, await read("src/" + name + ".js"));
 }
 modules.set("portfolio-editor", "export function createEditor() {}");
@@ -79,6 +79,7 @@ for (const [tag, file] of html.matchAll(/<link rel="stylesheet" href="\.\/(src\/
 replace(/<nav aria-label="Workspaces">[\s\S]*?<\/nav>/, '<span class="eyebrow">Offline exercise</span>');
 replace(/<button id="loadData"[\s\S]*?<button id="openExport".*?<\/button>/,
   `<button class="quiet" id="resetDemo">Reset</button>
+        <button class="quiet" id="saveReport" title="Download a standalone decision report">Report</button>
         <button class="quiet" id="savePlan" title="Save proposed release inputs as JSON">Save plan</button>`);
 replace(/<dialog id="portfolioEditor".*?<\/dialog>\s*/, "");
 replace(/<dialog id="dataDialog"[\s\S]*?<\/dialog>\s*/, "");

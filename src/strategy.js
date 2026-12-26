@@ -1,5 +1,5 @@
-import { buildFrontier, solveTargets, capacitySteps } from "./frontier.js";
-import { MAX_DAYS, objectives, planFleet, strategyNames, validateFleet } from "./fleet-model.js";
+import { buildFrontier, scorePlan, solveTargets, capacitySteps } from "./frontier.js";
+import { MAX_DAYS, objectives, planFleet, presetAllocations, releaseChoices, strategyNames, validateFleet } from "./fleet-model.js";
 import { MODEL_VERSION, timestamp } from "./release-model.js";
 import { element, button, num, table } from "./review-view.js";
 
@@ -18,13 +18,17 @@ function checkSettings(item, count) {
   }
 }
 
-function formatVersion(a, b) {
+function formatVersion(a, b, stress) {
+  if (stress) return 3;
   return a?.objective === "custom" || b?.objective === "custom" ? 2 : 1;
 }
 
 export function readSession(data, asOf) {
-  if (!fields(data, ["kind", "version", "model", "saved", "scenarios", "settings", "comparison"]) ||
-      data.kind !== "aegis-planning" || data.version !== formatVersion(data.settings, data.comparison) || data.model !== MODEL_VERSION ||
+  const keys = ["kind", "version", "model", "saved", "scenarios", "settings", "comparison"];
+  if (data?.version === 3) keys.push("stress", "goals");
+  if (!fields(data, keys) ||
+      data.kind !== "aegis-planning" || data.version !== formatVersion(data.settings, data.comparison, data.stress) ||
+      data.model !== MODEL_VERSION ||
       !timestamp(data.saved) || new TextEncoder().encode(JSON.stringify(data, null, 2)).length > 2_000_000) {
     throw new Error("Expected a complete Aegis planning session of at most 2 MB.");
   }
@@ -34,22 +38,35 @@ export function readSession(data, asOf) {
   for (const config of [data.settings, data.comparison]) {
     if (config.objective === "custom") planFleet(data.scenarios, asOf, config);
   }
+  if (data.version === 3) {
+    if (!fields(data.stress, ["traffic", "recovery"])) throw new Error("Expected traffic and recovery increases.");
+    if (!fields(data.goals, ["eligible", "within", "impact"]) ||
+        Object.values(data.goals).some(n => !Number.isSafeInteger(n) || n < 0) ||
+        data.goals.eligible > data.scenarios.length || data.goals.within > data.scenarios.length) {
+      throw new Error("Expected valid stress targets for this portfolio.");
+    }
+    if (data.scenarios.every(s => s.mode === "defer")) throw new Error("Stress sessions need an active release.");
+    scorePlan(planFleet(data.scenarios, asOf, data.settings), data.stress);
+  }
   return structuredClone(data);
 }
 
-export function sessionFile(plan, settings, comparison) {
+export function sessionFile(plan, settings, comparison, stress = null, goals = null) {
   const saved = plan.rows[0].result.asOf;
   return readSession({
-    kind: "aegis-planning", version: formatVersion(settings, comparison), model: MODEL_VERSION, saved,
-    scenarios: plan.rows.map(row => row.scenario), settings, comparison
+    kind: "aegis-planning", version: formatVersion(settings, comparison, stress), model: MODEL_VERSION, saved,
+    scenarios: plan.rows.map(row => row.scenario), settings, comparison, ...(stress ? { stress, goals } : {})
   }, saved);
 }
 
 // Compare the three policies the allocation screen can actually reproduce.
 // Each call computes all 73 capacities. We never interpolate across switches.
-export function policyCurves(scenarios, asOf, locked) {
+export function policyCurves(scenarios, asOf, locked, shock = null) {
+  const menus = releaseChoices(scenarios, asOf, locked);
   return Object.keys(objectives).flatMap(objective =>
-    planFleet(scenarios, asOf, { objective, locked }).outcomes.map(result => ({ objective, ...result })));
+    presetAllocations(menus, objective).map(({ used, impact, within, eligible, rows }, days) => ({
+      objective, days, used, ...(shock ? scorePlan({ rows }, shock) : { impact, within, eligible })
+    })));
 }
 
 export function findCapacity(curves, { eligible, within, impact }) {
@@ -96,7 +113,8 @@ function summary(plan, settings, id, name) {
 }
 
 export function createComparison(host, adopt) {
-  let comparison, base, active, curves, space;
+  let comparison, base, active, curves, space, shock, targets;
+  const stressRow = box("paired-shock");
   const objective = element("select");
   objective.id = "compareObjective";
   for (const [id, label] of Object.entries(objectives)) objective.append(new Option(label, id));
@@ -144,7 +162,7 @@ export function createComparison(host, adopt) {
     box("goal-fields", field("Minimum eligible", eligible), field("Minimum within limit", within),
       field("Maximum modeled failures", impact)), target, steps);
   const adjustments = box("compare-toolbar", field("Plan B objective", objective), field("Budget in days", days), resets, swaps);
-  host.replaceChildren(cards, box("surface comparison-tools", adjustments, trade, locks),
+  host.replaceChildren(cards, stressRow, box("surface comparison-tools", adjustments, trade, locks),
     finder, box("surface block", element("h2", "What changes by release"), candidates));
   const caveat = element("p", "In the exercise, isolation replays synthetic exposure evidence without renewing it. Imported operational releases need their own scoped proof.", "sub");
   trade.after(caveat);
@@ -170,10 +188,12 @@ export function createComparison(host, adopt) {
   function search() {
     steps.replaceChildren();
     if ([eligible, within, impact].some(input => !input.validity.valid)) {
+      targets = null;
       target.textContent = "Use whole non-negative values. Release counts cannot exceed the portfolio size.";
       return;
     }
     const goals = { eligible: eligible.valueAsNumber, within: within.valueAsNumber, impact: impact.valueAsNumber };
+    if (shock) targets = goals;
     const result = solveTargets(space, goals);
     const reference = findCapacity(curves, goals);
     const choices = capacitySteps(space, goals);
@@ -219,10 +239,27 @@ export function createComparison(host, adopt) {
     days.min = custom.hidden ? 0 : other.daysUsed;
     days.value = comparison.days;
     swaps.disabled = false;
-    cards.replaceChildren(summary(base, active, "baselineCard", "A · Working plan"),
-      summary(other, comparison, "candidateCard", "B · Alternative"));
+    const scope = shock ? " · Before stress" : "";
+    cards.replaceChildren(summary(base, active, "baselineCard", "A · Working plan" + scope),
+      summary(other, comparison, "candidateCard", "B · Alternative" + scope));
     const a = base.totals, b = other.totals;
-    trade.textContent = "B versus A   ·   " + signed(b.after - a.after) + " modeled failures   ·   " +
+    finder.querySelector("h2").textContent = shock ? "Find the smallest budget under stress" : "Find the smallest budget";
+    eligible.parentNode.firstChild.textContent = shock ? "Minimum eligible before stress" : "Minimum eligible";
+    within.parentNode.firstChild.textContent = shock ? "Minimum within limit under stress" : "Minimum within limit";
+    impact.parentNode.firstChild.textContent = shock ? "Maximum stressed failures" : "Maximum modeled failures";
+    stressRow.hidden = !shock;
+    if (shock) {
+      const score = (label, plan) => {
+        const value = scorePlan(plan, shock);
+        return box("node-text", element("strong", label + " · " + num(value.impact) + " failures"),
+          element("small", value.within + " within limit"));
+      };
+      const dismiss = button("Clear test", () => { shock = null; display(false); }, "quiet");
+      stressRow.replaceChildren(box("node-text", element("strong", "Stress comparison"),
+        element("small", "+" + num(shock.traffic / 100) + "% traffic · +" + num(shock.recovery / 100) + "% recovery time")),
+        score("A", base), score("B", other), dismiss);
+    } else stressRow.replaceChildren();
+    trade.textContent = (shock ? "B versus A before stress   ·   " : "B versus A   ·   ") + signed(b.after - a.after) + " modeled failures   ·   " +
       signed(b.eligibleAfter - a.eligibleAfter) + " eligible   ·   " + signed(b.withinAfter - a.withinAfter) +
       " within limit   ·   " + signed(other.daysUsed - base.daysUsed) + " days used";
     lockLabel.textContent = "Plan B locks (" + comparison.locked.length + ")";
@@ -243,14 +280,17 @@ export function createComparison(host, adopt) {
       const next = other.rows[i];
       const detail = item => box("node-text", element("strong", item.option.label),
         element("small", item.option.days + "d · " + state(item.projected.status)));
-      const diff = next.projected.impact - row.projected.impact;
+      const aImpact = shock ? scorePlan({ rows: [row] }, shock).impact : row.projected.impact;
+      const bImpact = shock ? scorePlan({ rows: [next] }, shock).impact : next.projected.impact;
+      const diff = bImpact - aImpact;
       return [box("node-text", element("strong", row.scenario.service), element("small", row.scenario.build + " · " + row.scenario.environment + " · " + row.scenario.owner)),
-        detail(row), detail(next), num(row.projected.impact), num(next.projected.impact),
+        detail(row), detail(next), num(aImpact), num(bImpact),
         element("strong", signed(diff), diff < 0 ? "eligible" : diff ? "hold" : "")];
     });
-    candidates.replaceChildren(table(["Service", "Plan A", "Plan B", "A failures", "B failures", "Change"], lines));
-    curves = policyCurves(scenarios, at, comparison.locked);
-    space = buildFrontier(scenarios, at, comparison.locked);
+    const metric = shock ? " stressed failures" : " failures";
+    candidates.replaceChildren(table(["Service", "Plan A", "Plan B", "A" + metric, "B" + metric, "Change"], lines));
+    curves = policyCurves(scenarios, at, comparison.locked, shock);
+    space = buildFrontier(scenarios, at, comparison.locked, shock);
     coverage.textContent = "Exact search across " + num(space.combinations) + " combinations, using B’s locks and each team’s capacity. " +
       "The search retains " + space.frontier.length + " distinct trade-offs in cost, eligibility, coverage and failures.";
     explore.hidden = !missedOption();
@@ -266,18 +306,27 @@ export function createComparison(host, adopt) {
   days.onchange = () => { if (days.validity.valid) days.value = comparison.days; };
   for (const input of [eligible, within, impact]) input.oninput = search;
   return {
+    stress() { return shock && { ...shock }; },
     recheck(plan) { base = plan; },
-    reset(value) { comparison = value ? structuredClone(value) : null; base = null; locks.open = false; },
+    goals() { return shock && targets ? { ...targets } : null; },
+    reset(value, test = null, goals = null) {
+      shock = test;
+      targets = goals;
+      comparison = value ? structuredClone(value) : null;
+      base = null;
+      locks.open = false;
+    },
     settings(current) {
       return structuredClone(comparison ?? { days: current.days, locked: current.locked, objective: current.objective === "review" ? "limits" : "review" });
     },
     render(plan, settings) {
       if (!base) {
         eligible.max = within.max = plan.rows.length;
-        within.value = plan.totals.withinAfter;
-        eligible.value = Math.max(plan.totals.eligibleAfter, planFleet(plan.rows.map(row => row.scenario),
-          plan.rows[0].result.asOf, { ...settings, objective: "review" }).totals.eligibleAfter);
-        impact.value = plan.totals.after;
+        within.value = targets?.within ?? plan.totals.withinAfter;
+        eligible.value = targets?.eligible ?? (shock ? plan.totals.eligibleAfter :
+          planFleet(plan.rows.map(row => row.scenario), plan.rows[0].result.asOf,
+            { ...settings, objective: "review" }).totals.eligibleAfter);
+        impact.value = targets?.impact ?? plan.totals.after;
       }
       base = plan;
       active = settings;

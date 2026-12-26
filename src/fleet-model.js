@@ -191,6 +191,32 @@ export function releaseChoices(scenarios, asOf, locked = []) {
   return scenarios.map((scenario, index) => choicesFor(scenario, results[index], locked.includes(index)));
 }
 
+// Keep the actual selected actions at every budget. A stress comparison
+// must apply the shock *after* the preset selects its normal actions.
+export function presetAllocations(menus, objective) {
+  if (!Object.hasOwn(objectives, objective)) throw new Error("Choose a preset objective.");
+  let best = Array.from({ length: MAX_DAYS + 1 }, () => ({ used: 0, impact: 0, within: 0, eligible: 0, rows: [] }));
+  for (const choices of menus) {
+    best = best.map((_, budget) => {
+      let winner;
+      for (const row of choices) {
+        const prefix = best[budget - row.option.days];
+        if (!prefix) continue;
+        const next = {
+          used: prefix.used + row.option.days,
+          impact: prefix.impact + row.projected.impact,
+          within: prefix.within + Number(withinLimit(row.projected)),
+          eligible: prefix.eligible + Number(row.projected.status === "eligible"),
+          rows: [...prefix.rows, row]
+        };
+        if (better(next, winner, objective)) winner = next;
+      }
+      return winner;
+    });
+  }
+  return best;
+}
+
 export function planFleet(scenarios, asOf, { days = 8, objective = "limits", locked = [], actions } = {}) {
   const menus = releaseChoices(scenarios, asOf, locked);
   if (!Number.isInteger(days) || days < 0 || days > MAX_DAYS) {
@@ -218,25 +244,7 @@ export function planFleet(scenarios, asOf, { days = 8, objective = "limits", loc
       eligibleBefore: countEligible(results), eligibleAfter: countEligible(projected)
     } };
   }
-  let best = Array.from({ length: MAX_DAYS + 1 }, () => ({ used: 0, impact: 0, within: 0, eligible: 0, rows: [] }));
-  for (const choices of menus) {
-    best = best.map((_, budget) => {
-      let winner;
-      for (const row of choices) {
-        const prefix = best[budget - row.option.days];
-        if (!prefix) continue;
-        const next = {
-          used: prefix.used + row.option.days,
-          impact: prefix.impact + row.projected.impact,
-          within: prefix.within + Number(withinLimit(row.projected)),
-          eligible: prefix.eligible + Number(row.projected.status === "eligible"),
-          rows: [...prefix.rows, row]
-        };
-        if (better(next, winner, objective)) winner = next;
-      }
-      return winner;
-    });
-  }
+  const best = presetAllocations(menus, objective);
   const selected = best[days];
   return {
     rows: selected.rows,

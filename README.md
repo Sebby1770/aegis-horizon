@@ -1,14 +1,49 @@
-# Aegis Horizon 6.0
+# Aegis Horizon 7.0
 
-**Which releases can you get ready with eight engineer-days, and what would make you stop the rollout?**
+**Your eight-day release plan fits every failure limit. Does it still fit if traffic rises 20% and recovery takes 10% longer?**
 
-Aegis Horizon is a local-first workspace for release planning. Build a portfolio, compare the work each team could do, then stress the proposal and replay a canary against a control group. Start with six synthetic services or [enter your own inputs](docs/portfolio-editor.md) for up to twelve releases.
+Aegis Horizon helps engineering teams decide which releases to fund, what evidence to request and where to stop a rollout. Start with the six-service exercise, [build your own portfolio](docs/portfolio-editor.md) of up to twelve releases, or run the [planning CLI](docs/plan-releases.md). The browser runs the calculations locally.
 
-[**Open Release command**](https://sebby1770.github.io/aegis-horizon/) · [Watch the tour](examples/command-tour.mp4) · [Read the decision meeting](examples/decision-meeting.pdf) · [Download the offline exercise](examples/command-center.html)
+[**Open Release command**](https://sebby1770.github.io/aegis-horizon/) · [Watch the walkthrough](https://sebby1770.github.io/aegis-horizon/examples/command-tour.mp4) · [Read the decision report](https://sebby1770.github.io/aegis-horizon/examples/decision-report.html) · [Get the offline exercise](examples/command-center.html)
 
-[![Portfolio overview showing three holds and six releases connected to three upstream services.](assets/command-preview.png)](https://sebby1770.github.io/aegis-horizon/)
+[![Release command showing six services, the upstream systems they share and the first budget breach under stress.](assets/command-preview.png)](https://sebby1770.github.io/aegis-horizon/)
 
-## Where two engineer-days go
+## What four more engineer-days buy
+
+The working proposal brings the upper estimate down from 508,000 to 180,000 failures across separate fault scenarios. Add 20% traffic and 10% recovery time. Global Sign-in would reach 52,800 failures against its 45,000 limit. The portfolio total rises to 237,600.
+
+[**Try the stress planner**](https://sebby1770.github.io/aegis-horizon/#reserve) with the default targets. Keep at least three releases eligible for review before stress. Under stress, keep all six within their individual limits and the portfolio at or below 180,000 failures.
+
+| Allocation | Engineer-days | Eligible before stress | Within limit under stress | Stressed failures |
+| --- | ---: | ---: | ---: | ---: |
+| Working proposal | 8 | 3 of 6 | 5 of 6 | 237,600 |
+| Reallocate within the existing budget | 8 | 4 of 6 | 5 of 6 | 155,760 |
+| Cover every release | 10 | 4 of 6 | 6 of 6 | 204,600 |
+| **First plan meeting all three targets** | **12** | **5 of 6** | **6 of 6** | **92,400** |
+
+[![The stress planner plots feasible allocations by effort and stressed failures. Twelve engineer-days is the first match.](assets/reserve-preview.png)](https://sebby1770.github.io/aegis-horizon/#reserve)
+
+1. Choose **Up to 8 days**. The lower total still leaves Card payments over its limit.
+2. Set **Max. stressed failures** to `205000`. Ten days now suffice. The extra work isolates the Global Sign-in cohort.
+3. Choose **Reset targets → Preview in B**. The twelve-day plan also isolates Catalog search. Compare both plans under the same stress point before choosing whether to adopt it.
+4. Choose **Export → Save decision report** for a script-free HTML report that omits names by default. [Read the example](https://sebby1770.github.io/aegis-horizon/examples/decision-report.html) or reproduce it using the [saved scenario](examples/stress-session.json) and its original observation time.
+
+```sh
+node tools/plan-releases.mjs examples/stress-session.json \
+  --exercise --as-of 2026-12-26T00:00:00.000Z --saved-stress --plan-b --human
+```
+
+These are synthetic, conditional fault estimates. They do not predict incident frequency, simultaneous failures or unique users affected. The model checks evidence separately. Operational work requires evidence for the actual release and mode, followed by an owner decision.
+
+## How far can the rollout go?
+
+Open [Rollout stages](https://sebby1770.github.io/aegis-horizon/#stages) on the current Global Sign-in release. With shared sessions even the smallest tested cohort exceeds its limit. Choose **Try isolation → Last fit**. A 15% cohort reaches exactly 45,000 modeled failures. **First breach** takes the cohort to 15.01% and the estimate to 45,030.
+
+[![Shared and isolated release estimates by rollout percentage, with the first isolated breach selected.](assets/stages-preview.png)](https://sebby1770.github.io/aegis-horizon/#stages)
+
+Set aside 20% of the budget and the maximum isolated cohort falls to 12%. Take any stage into Release review to see what evidence it needs. The rehearsal sends no deployment commands.
+
+## Where two engineer-days go before stress
 
 Suppose four releases need to be eligible for owner review, five must stay within their failure limits, and the sum of modeled failures must stay at or below 118,000. The cheapest of the three preset strategies to reach those goals takes **ten engineer-days**. Searching all 576 feasible combinations finds a way to do it in **eight**.
 
@@ -25,9 +60,9 @@ Suppose four releases need to be eligible for owner review, five must stay withi
 
 - **Impact ranking** shows the contribution of each release. In **Allocation**, change individual actions or lock a release to its current configuration. The solver respects each team’s capacity and the shared budget.
 - **Evidence desk** explains why meeting a numerical limit can still leave a release on hold. **Launch windows** schedules eligible cases around conflicts and evidence expiry.
-- **Present** opens a five-part decision meeting. **Briefing** generates a [one-page summary](examples/portfolio-brief.pdf) with owner actions. **Export → Save planning session** keeps the inputs and both plans for later.
+- **Present** opens a [five-part decision meeting](examples/decision-meeting.pdf). **Briefing** generates a [one-page summary](examples/portfolio-brief.pdf) with owner actions. **Export → Save planning session** keeps the inputs and both plans for later.
 
-The exercise replays synthetic exposure observations for isolation. Operational inputs require evidence for the actual release and mode. Portfolio totals add upper estimates from separate fault scenarios. They do not predict incident frequency, simultaneous failures or unique users affected. An owner still has to make the release decision.
+The exercise replays synthetic exposure observations for isolation. Moving a recovery target earlier does not shorten a recorded rehearsal.
 
 ## How much headroom is left?
 
@@ -52,7 +87,7 @@ Dispatching in list order gives 282,750 modeled failures. Minimizing failures cu
 
 ## Work offline or automate the comparison
 
-On GitHub, choose **Download raw file** for the [portable command center](examples/command-center.html). Open the HTML file in a browser. All ten views run locally with synthetic inputs. Use the full workspace for importing releases, saving planning sessions and handing a proposal to an independent review.
+On GitHub, choose **Download raw file** for the [portable command center](examples/command-center.html). Open the HTML file in a browser. All twelve views run locally with synthetic inputs. Use the full workspace for importing releases, saving planning sessions and handing a proposal to an independent review.
 
 The [planning CLI](docs/plan-releases.md) reproduces the exercise at the fixture’s original observation time. This command returns the eight-day allocation. Omit `--exact` to see the two-day shortfall when restricted to presets.
 
@@ -62,7 +97,7 @@ node tools/plan-releases.mjs examples/fleet.json --exercise \
   --minimum-eligible 4 --minimum-within 5 --max-failures 118000 --exact --human
 ```
 
-[Planning guide](docs/command-center.md) · [Portfolio editor](docs/portfolio-editor.md) · [Stress sweep](docs/stress-sweep.md) · [Canary monitor](docs/canary.md) · [Evidence desk](docs/evidence-desk.md) · [Launch windows](docs/launch-waves.md) · [Incident room](docs/incident-room.md) · [Read-only CI checks](docs/check-releases.md) · [Signed reviews](docs/release-review.md) · [Data flow](docs/data-flow.md)
+[Planning guide](docs/command-center.md) · [Stress planner](docs/reserve.md) · [Rollout stages](docs/rollout-stages.md) · [Decision reports](docs/portfolio-report.md) · [Portfolio editor](docs/portfolio-editor.md) · [Stress sweep](docs/stress-sweep.md) · [Canary monitor](docs/canary.md) · [Evidence desk](docs/evidence-desk.md) · [Launch windows](docs/launch-waves.md) · [Incident room](docs/incident-room.md) · [Read-only CI checks](docs/check-releases.md) · [Signed reviews](docs/release-review.md) · [Data flow](docs/data-flow.md)
 
 ## Review a single release
 

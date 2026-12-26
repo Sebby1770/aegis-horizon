@@ -12,12 +12,16 @@ import { createWaves } from "./launch-waves.js";
 import { createEvidenceDesk } from "./evidence-desk.js";
 import { createIncidentRoom } from "./incident-room.js";
 import { createCanary } from "./canary.js";
+import { createReserve } from "./reserve.js";
+import { createStages } from "./rollout-stages.js";
+import { portfolioReport } from "./portfolio-report.js";
+import { createOutlook } from "./outlook.js";
 import { createStressSweep } from "./stress-sweep.js";
 import { createEditor } from "./portfolio-editor.js";
 import { createCouncil, renderPrompt } from "./council.js";
 
 const titles = { overview: "Release command", allocation: "Allocation", compare: "Compare plans",
-  sweep: "Stress sweep", canary: "Canary monitor",
+  reserve: "Stress planner", stages: "Rollout stages", sweep: "Stress sweep", canary: "Canary monitor",
   evidence: "Evidence desk", waves: "Launch windows", stress: "Stress test", replay: "Rollout replay", incident: "Incident room" };
 const tabs = Object.keys(titles);
 const defaults = () => ({ days: 8, objective: "limits", locked: [] });
@@ -36,9 +40,9 @@ const planner = createPlanner($("allocation"), updatePlan, openReview, () => {
   setView(true);
   location.hash = "overview";
 });
-const controls = { select, ranked: false };
-for (const [id, ranked] of [["mapView", false], ["rankView", true]]) {
-  $(id).onclick = () => { controls.ranked = ranked; render(); };
+const controls = { select, chart: "map" };
+for (const chart of ["map", "rank", "margin"]) {
+  $(chart + "View").onclick = () => { controls.chart = chart; render(); };
 }
 const comparison = createComparison($("compare"), update => {
   proposed = true;
@@ -49,15 +53,36 @@ const waves = createWaves($("waves"), openReview);
 const evidence = createEvidenceDesk($("evidence"), openReview);
 const incident = createIncidentRoom($("incident"));
 const council = createCouncil($("meeting"));
-const sweep = createStressSweep($("sweep"), openReview);
+const reserve = createReserve($("reserve"), (config, shock, goals) => {
+  comparison.reset(config, shock, goals);
+  location.hash = "compare";
+});
+function planStress(shock) {
+  reserve.setShock(shock);
+  location.hash = "reserve";
+}
+const stages = createStages($("stages"), openReview);
+const outlook = createOutlook(planStress, index => {
+  proposed = true;
+  controls.chart = "margin";
+  select(index);
+  $("marginPanel").scrollIntoView({ block: "nearest" });
+  $("hmTraffic")?.focus({ preventScroll: true });
+});
+const sweep = createStressSweep($("sweep"), openReview, planStress);
 const canary = createCanary($("canary"));
 const portfolioViews = { evidence, waves, sweep, incident };
+
+function pausePlayback() {
+  replay.pause();
+  incident.pause();
+  canary.pause();
+  stages.pause();
+}
 if ($("editPortfolio")) {
   const editor = createEditor($("portfolioEditor"), scenarios => load(scenarios));
   $("editPortfolio").onclick = () => {
-    replay.pause();
-    incident.pause();
-    canary.pause();
+    pausePlayback();
     refresh();
     editor.open(plan);
   };
@@ -109,18 +134,22 @@ function render() {
   $("showBase").setAttribute("aria-pressed", String(!proposed));
   $("showPlan").setAttribute("aria-pressed", String(proposed));
   picker.value = String(selected);
-  const detail = active === "stress" || active === "replay" || active === "canary";
+  const detail = active === "stress" || active === "replay" || active === "stages" || active === "canary";
   picker.parentNode.hidden = !detail;
   const host = detail || Object.hasOwn(portfolioViews, active) ? picker.parentNode.parentNode : mapHead;
   if (scenarioToggle.parentNode !== host) host.insertBefore(scenarioToggle, host === mapHead ? null : $("presentMeeting"));
-  $("summaryStats").hidden = active !== "overview";
+  $("scopeMode").hidden = $("summaryStats").hidden = active !== "overview";
+  $("scopeMode").textContent = proposed ? "Proposed" : "Current";
   if (active === "overview") {
     renderStats(plan, proposed, settings);
     renderOverview(plan, selected, proposed, filters, controls);
     renderPrompt(plan, settings);
+    outlook.render(plan, selected, proposed, controls.chart);
   }
   if (active === "allocation") planner.render(plan, settings);
   if (active === "compare") comparison.render(plan, settings);
+  if (active === "reserve") reserve.render(plan, settings);
+  if (active === "stages") stages.render(...showRelease());
   portfolioViews[active]?.render(plan, proposed);
   if (active === "canary") canary.render(...showRelease());
   if (active === "stress") lab.render(...showRelease());
@@ -143,9 +172,7 @@ function navigate() {
     if (el.hash === "#" + active) el.setAttribute("aria-current", "page");
     else el.removeAttribute("aria-current");
   }
-  replay.pause();
-  incident.pause();
-  canary.pause();
+  pausePlayback();
   plan = planFleet(releases, now(), settings);
   render();
   if (hash !== "content") window.scrollTo(0, 0);
@@ -154,8 +181,12 @@ function navigate() {
 function load(scenarios, session) {
   releases = scenarios;
   settings = session?.settings ?? defaults();
-  controls.ranked = false;
-  comparison.reset(session?.comparison);
+  controls.chart = "map";
+  reserve.reset();
+  outlook.reset();
+  stages.reset();
+  comparison.reset(session?.comparison, session?.stress, session?.goals);
+  if (session?.stress) reserve.setShock(session.stress, session.goals);
   canary.reset();
   for (const view of Object.values(portfolioViews)) view.reset();
   selected = 0;
@@ -193,16 +224,12 @@ $("reviewSelected").onclick = () => openReview(showRelease()[0]);
 $("filterText").oninput = e => { filters.query = e.target.value; render(); };
 $("filterStatus").onchange = e => { filters.status = e.target.value; render(); };
 $("presentMeeting").onclick = () => {
-  replay.pause();
-  incident.pause();
-  canary.pause();
+  pausePlayback();
   refresh();
   council.open(plan, settings, () => { proposed = true; render(); });
 };
 $("presentPortfolio").onclick = () => {
-  replay.pause();
-  incident.pause();
-  canary.pause();
+  pausePlayback();
   refresh();
   renderBrief(plan, settings);
   $("council").showModal();
@@ -213,11 +240,34 @@ for (const button of document.querySelectorAll("[data-dismiss]")) button.onclick
 window.addEventListener("hashchange", navigate);
 window.addEventListener("focus", refresh);
 window.setInterval(refresh, 30000);
-document.addEventListener("visibilitychange", () => { if (document.hidden) { replay.pause(); incident.pause(); canary.pause(); } else refresh(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) pausePlayback(); else refresh(); });
 picker.replaceChildren(...releases.map((row, i) => new Option(row.service + " · " + row.build + " · " + row.environment, i)));
 navigate();
 bindCommandFiles({ getPlan: () => { refresh(); return plan; }, load,
-  getSettings: () => ({ settings, comparison: comparison.settings(settings) }) });
+  getSettings: () => ({ settings, comparison: comparison.settings(settings), stress: comparison.stress(), goals: comparison.goals() }) });
+$("saveReport").onclick = () => {
+  const consent = $("includeReportNames");
+  const include = Boolean(consent?.checked);
+  if (consent) consent.checked = false;
+  try {
+    pausePlayback();
+    refresh();
+    const html = portfolioReport(plan, settings, comparison.settings(settings), include, comparison.stress());
+    const link = document.createElement("a");
+    const url = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
+    link.href = url;
+    link.download = "aegis-decision-report.html";
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    $("exportDialog")?.close();
+    notify(include ? "Named report prepared. Review before sharing." : "Report prepared without names. Review before sharing.");
+  } catch (error) {
+    if ($("exportError")) $("exportError").textContent = error.message;
+    else notify(error.message);
+  }
+};
 window.addEventListener("load", () => {
   if (tabs.includes(location.hash.slice(1))) requestAnimationFrame(() => window.scrollTo(0, 0));
 });

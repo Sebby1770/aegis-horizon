@@ -11,7 +11,7 @@ const pair = ["current", "proposed"];
 
 // Stay inside both scenarios' input domains. All increases are whole basis
 // points, multiplied before rounding each input to the evaluator's precision.
-function available(value, ceiling, bound) {
+export function available(value, ceiling, bound) {
   const maximum = units(ceiling) * BPS / units(value) - BPS;
   return Number(maximum < BigInt(bound) ? maximum : BigInt(bound));
 }
@@ -39,7 +39,7 @@ export function sweepScopes(plan) {
   return [...scopes].filter(([, count]) => count >= 2).map(([name, count]) => ({ name, count }));
 }
 
-function sample({ scenario, result }, traffic, recovery) {
+export function sample({ scenario, result }, traffic, recovery) {
   const rpm = grow(scenario.rpm, traffic);
   const recoveryMin = grow(scenario.recoveryMin, recovery);
   const inputs = { rpm, failurePct: scenario.failurePct };
@@ -90,7 +90,7 @@ export function buildSweep(plan, { dependency = null, span = 60 } = {}) {
 
 // For fixed recovery, modeled failures never decrease as traffic rises.
 // Binary search with the same upward request rounding used in Release review.
-function firstBreach(input, recovery, maxTraffic) {
+export function firstBreach(input, recovery, maxTraffic) {
   const fits = x => sample(input, x, recovery).band === "within";
   if (!fits(0)) return 0;
   if (fits(maxTraffic)) return null;
@@ -166,7 +166,7 @@ function selectedCase(test, name) {
   return name + " · " + test.within + " within limit · " + impact(test) + " modeled failures";
 }
 
-export function createStressSweep(host, openReview) {
+export function createStressSweep(host, openReview, planStress) {
   const scope = element("select");
   scope.id = "swScope";
   const span = element("select");
@@ -193,8 +193,10 @@ export function createStressSweep(host, openReview) {
   const last = button("Test last fit", () => select(nextCrossing - 1, recovery));
   last.id = "swLast";
   const controls = box("sw-tests", last, next);
+  const optimize = button("Plan for this stress point →", () => planStress({ traffic, recovery }));
+  optimize.id = "swPlan";
   const panel = box("surface sw-panel", status,
-    box("sw-boundary", element("h3", "Next traffic threshold"), crossingNote, controls));
+    box("sw-boundary", element("h3", "Next traffic threshold"), crossingNote, controls, optimize));
   const layout = box("sw-layout", matrix, panel);
   const order = box("sw-order");
   const explanation = element("p", "", "sw-hint");
@@ -226,6 +228,7 @@ export function createStressSweep(host, openReview) {
     layout.hidden = report.hidden = !sweep;
     empty.hidden = Boolean(sweep);
     if (!sweep) return;
+    optimize.hidden = Boolean(sweep.dependency) || !planStress;
     const size = sweep.rows.length;
     const deferred = plan.rows.filter(row => row.result.status === "defer").length;
     const bounded = Math.min(sweep.maxRecovery, sweep.maxTraffic) < sweep.span * 100;

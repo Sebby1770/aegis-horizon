@@ -180,21 +180,21 @@ function renderSelected({ s, r }, index, size, proposed) {
     element("p", reason, "decision-reason"));
 }
 
-export function renderOverview(plan, selected, proposed, filters, { select, ranked }) {
+export function renderOverview(plan, selected, proposed, filters, { select, chart }) {
   const rows = plan.rows.map(row => proposed ? { s: row.proposed, r: row.projected } : { s: row.scenario, r: row.result });
-  $("mapView").setAttribute("aria-pressed", String(!ranked));
-  $("rankView").setAttribute("aria-pressed", String(ranked));
-  $("releaseMap").hidden = $("mapKey").hidden = ranked;
-  $("impactRank").hidden = !ranked;
-  if (ranked) {
+  for (const id of ["map", "rank", "margin"]) $(id + "View").setAttribute("aria-pressed", String(chart === id));
+  $("releaseMap").hidden = $("mapKey").hidden = chart !== "map";
+  $("impactRank").hidden = chart !== "rank";
+  $("marginPanel").hidden = chart !== "margin";
+  if (chart !== "rank") $("impactRank").replaceChildren();
+  if (chart === "map") drawMap(rows, selected, select);
+  else {
     observer?.disconnect();
     $("releaseMap").replaceChildren();
-    rankImpact(plan, selected, select);
-  } else {
-    $("impactRank").replaceChildren();
-    drawMap(rows, selected, select);
+    if (chart === "rank") rankImpact(plan, selected, select);
   }
   renderSelected(rows[selected], selected, rows.length, proposed);
+  if (chart === "margin") $("selectedIndex").textContent += " · Base";
   const list = [];
   rows.forEach(({ s, r }, index) => {
     if (filters.status !== "all" && filters.status !== r.status) return;

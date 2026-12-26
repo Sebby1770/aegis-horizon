@@ -9,7 +9,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 ROOT = Path(__file__).resolve().parents[1]
 PUBLIC_FILES = {"/index.html", "/studio.html", "/review.html", "/examples/release-brief.pdf",
                 "/examples/walkthrough.mp4", "/examples/briefing.mp4", "/examples/command-center.html",
-                "/examples/portfolio-brief.pdf", "/examples/command-tour.mp4", "/examples/decision-meeting.pdf",
+                "/examples/decision-report.html", "/examples/portfolio-brief.pdf", "/examples/command-tour.mp4", "/examples/decision-meeting.pdf",
                 "/examples/aegis-horizon.html", "/managed/client.css", "/managed/client.js"}
 PUBLIC_TYPES = {"src": {".css", ".js"}, "assets": {".svg", ".png", ".woff2"}, "examples": {".json"}}
 

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <meta name="description" content="Plan a release portfolio, schedule evidence-backed reviews and rehearse shared incidents with Aegis Horizon.">
+  <meta name="description" content="Find the smallest release plan that holds up under stress, rehearse rollout stages and share the trade-offs with Aegis Horizon.">
   <title>Aegis Horizon · Release command</title>
   <link rel="icon" href="./assets/aegis-mark.svg">
   <link rel="stylesheet" href="./src/review.css">
@@ -20,13 +20,16 @@
   <link rel="stylesheet" href="./src/stress-sweep.css">
   <link rel="stylesheet" href="./src/canary.css">
   <link rel="stylesheet" href="./src/operations.css">
+  <link rel="stylesheet" href="./src/reserve.css">
+  <link rel="stylesheet" href="./src/rollout-stages.css">
+  <link rel="stylesheet" href="./src/outlook.css">
   <script type="module" src="./src/command.js"></script>
 </head>
 <body class="command">
   <a href="#content" class="skip">Skip to portfolio</a>
   <header class="mast">
     <div class="wrap mast-inner">
-      <a class="brand" href="#overview"><img src="./assets/aegis-mark.svg" alt="" width="35" height="35">Aegis Horizon<span>6.0</span></a>
+      <a class="brand" href="#overview"><img src="./assets/aegis-mark.svg" alt="" width="35" height="35">Aegis Horizon<span>7.0</span></a>
       <nav aria-label="Workspaces">
         <a href="#overview" aria-current="page">Command center</a>
         <a href="./review.html">Release review</a>
@@ -45,12 +48,14 @@
       <a href="#overview"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>Overview</a>
       <a href="#allocation"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M3 21V4m0 17h18M7 16v-4m6 4V5m6 11V9"/></svg>Allocation</a>
       <a href="#compare"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M5 14V4m-3 3 3-3 3 3M19 10v10m-3-3 3 3 3-3M12 4v16"/></svg>Compare plans</a>
+      <a href="#reserve"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M2 18h20M3 14l5-6 5 4 8-9m-6 0h6v6M3 21h7"/></svg>Stress planner</a>
       <span class="eyebrow">Readiness</span>
       <a href="#evidence"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M7 4H4v17h16V4h-3M8 3h8v4H8zM8 14l3 3 5-6"/></svg>Evidence desk</a>
       <a href="#waves"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M3 5h18v16H3zM3 10h18M7 3v4m10-4v4M7 14h3m3 3h4"/></svg>Launch windows</a>
       <span class="eyebrow">Rehearsal</span>
       <a href="#sweep"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M3 4h18v16H3zM3 9h18M3 14h18M9 4v16m6-16v16"/></svg>Stress sweep</a>
       <a href="#stress"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg>Stress test</a>
+      <a href="#stages"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M2 19h5v-5h5V9h5V4h5M4 9l5-5M4 4h5v5"/></svg>Rollout stages</a>
       <a href="#replay"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M4 10a8.5 8.5 0 1 1 1 7M3 5v6h6M11 8l5 4-5 4z"/></svg>Rollout replay</a>
       <span class="eyebrow">Response</span>
       <a href="#canary"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M2 5h20v13H2zM9 21h6M5 12h3l2-4 4 7 2-4h3"/></svg>Canary monitor</a>
@@ -66,7 +71,7 @@
     <noscript>Enable JavaScript to run the local release models.</noscript>
     <div class="page-head">
       <div>
-        <div class="eyebrow scope-line"><span id="sourceBadge">Synthetic exercise</span><span id="releaseCount"></span></div>
+        <div class="eyebrow scope-line"><span id="sourceBadge">Synthetic exercise</span><span id="releaseCount"></span><span id="scopeMode"></span></div>
         <h1 id="pageTitle">Release command</h1>
       </div>
       <div class="row command-actions">
@@ -78,11 +83,13 @@
     <p id="notice" role="status" hidden></p>
     <div id="summaryStats" class="summary-stats" aria-label="Portfolio totals"></div>
     <section id="overview">
+      <div id="outlook"></div>
       <div class="map-layout">
         <section class="surface dependency">
           <div class="title-row">
             <div class="map-switch" role="group" aria-label="Portfolio chart">
               <button id="mapView" aria-pressed="true" aria-controls="releaseMap">Dependency map</button>
+              <button id="marginView" aria-pressed="false" aria-controls="marginPanel">Headroom</button>
               <button id="rankView" aria-pressed="false" aria-controls="impactRank">Impact ranking</button>
             </div>
             <div class="segmented" role="group" aria-label="Portfolio scenario">
@@ -92,6 +99,7 @@
           </div>
           <div id="releaseMap"></div>
           <div id="impactRank" hidden></div>
+          <div id="marginPanel" hidden></div>
           <div class="legend" id="mapKey">
             <span class="key hold">Hold</span><span class="key eligible">Eligible</span><span class="key defer">Deferred</span>
             <span class="hint">Wider paths indicate more modeled failures</span>
@@ -105,7 +113,7 @@
           <div id="selectedRelease" aria-live="polite"></div>
           <div class="review-actions">
             <button class="primary" id="reviewSelected">Open release review ↗</button>
-            <a class="button" href="#canary">Canary →</a>
+            <a class="button" href="#stages">Stages →</a>
           </div>
         </section>
       </div>
@@ -122,6 +130,8 @@
     </section>
     <section id="allocation" hidden></section>
     <section id="compare" hidden></section>
+    <section id="reserve" hidden></section>
+    <section id="stages" hidden></section>
     <section id="evidence" hidden></section>
     <section id="waves" hidden></section>
     <section id="canary" hidden></section>
@@ -129,7 +139,7 @@
     <section id="incident" hidden></section>
     <section id="stress" hidden></section>
     <section id="replay" hidden></section>
-    <footer><span>Aegis Horizon 6.0 · All calculations run in this browser</span><div class="row"><a href="./review.html#brief">Present demo</a><a href="./review.html#portfolio">Signed reviews</a><a href="./review.html#pilot">Pilot lab</a></div></footer>
+    <footer><span>Aegis Horizon 7.0 · All calculations run in this browser</span><div class="row"><a href="./review.html#brief">Present demo</a><a href="./review.html#portfolio">Signed reviews</a><a href="./review.html#pilot">Pilot lab</a></div></footer>
   </main>
   </div>
   <dialog id="finder" aria-label="Jump to a view or release">
@@ -153,8 +163,12 @@
   </dialog>
   <dialog id="exportDialog" aria-labelledby="exportTitle">
     <div class="title-row"><h2 id="exportTitle">Export portfolio</h2><button data-dismiss>Close</button></div>
+    <h3>Decision report · HTML</h3>
+    <p class="sub">Standalone, unsigned comparison of A and B. <span id="reportPoint"></span> Counts, dates and costs can still be sensitive.</p>
+    <label class="report-consent"><input type="checkbox" id="includeReportNames" autocomplete="off"> Include services, builds, environments and owners</label>
+    <button id="saveReport" class="primary">Save decision report</button>
     <h3>Planning session · JSON</h3>
-    <p class="sub">Resume the portfolio, budget, objective, locks and comparison. Contains complete inputs and evidence. Reopening checks eligibility again.</p>
+    <p class="sub">Resume the portfolio, budget, objective, locks and comparison, including any stress point shown in Compare plans. Contains complete inputs and evidence. Reopening checks eligibility again.</p>
     <button id="saveSession">Save planning session</button>
     <h3>Working inputs · JSON</h3>
     <p class="sub">Contains full release inputs, owner names, evidence and sources. Review before sharing. Reload this file to recalculate eligibility. Allocation settings stay in this tab.</p>

@@ -1,6 +1,6 @@
 # Run a release planning meeting
 
-Download and open the [single-file exercise](../examples/command-center.html) for an offline meeting with synthetic data. For the full Aegis Horizon 6.0 workspace, run `npm start` and visit [Release command](http://127.0.0.1:4173/). Both start with the same six releases. Only the full workspace can edit or import a portfolio, load canary telemetry and open [Release review](release-review.md).
+Download and open the [single-file exercise](../examples/command-center.html) for an offline meeting with synthetic data. For the full Aegis Horizon 7.0 workspace, run `npm start` and visit [Release command](http://127.0.0.1:4173/). Both start with the same six releases. Only the full workspace can edit or import a portfolio, load canary telemetry and open [Release review](release-review.md).
 
 ## Bring your own inputs
 
@@ -35,11 +35,20 @@ The three presets optimize independently at each whole-day budget up to 72. Each
 
 Compare totals for the same releases. They sum upper estimates for separate fault scenarios that can overlap. They cannot predict outage frequency, unique users or production savings. Deferrals do not count as within limit. Faster recovery targets never shorten a recorded rehearsal.
 
+## Follow a limit into the stress planner
+
+In **Overview**, each bar in the proposal stress test represents a release. The dashed line marks its numerical limit. The test uses the proposal even when the map shows current releases. It adds 20% traffic and 10% recovery time, reducing the increases where needed to stay inside the evaluator’s domain. Select a bar to open **Headroom** on that release. The chart compares upper estimates for the current and proposed release. The detail card beside the chart retains the unstressed values and decision.
+
+Set recovery time to **As planned**, then choose **Last fit** and **First breach**. The Global Sign-in proposal moves from 45,000 failures to 45,004 with 0.01 percentage points of extra traffic. Choose **Plan for all releases** to apply that point across the portfolio. A filtered group in Stress sweep has no handoff because it covers only part of the portfolio.
+
+The [stress planner](reserve.md) tests the working proposal’s original targets. Choose **Preview in B** to transfer the candidate, test and goals to Compare plans. The cards show unstressed totals. The next row shows both stressed totals. The budget finder and per-release table now use the stressed figures for limits and failures. Eligibility always describes the plan before stress. **Clear test** keeps the two plans and switches the search back to the unstressed model.
+
 ## Test the operating assumptions
 
 | Question | Exercise |
 | --- | --- |
 | How much headroom does the proposal have? | Open [Stress sweep](stress-sweep.md) for all active releases with the original eight-day proposal. At unchanged recovery times, select **Proposed → Test last fit**. Traffic can grow 12.50%. **Test next breach** takes Global Sign-in to 45,004 failures against 45,000 allowed. Select a shared upstream to test only its callers. |
+| How much of the cohort can we expose? | In [Rollout stages](rollout-stages.md), compare shared and isolated cohorts for the selected service. Try a budget reserve and take the first breach to Release review. |
 | How long can recovery take? | Select **Current** and Global Sign-in in **Stress test**. At 8,000 failed requests per minute, the limit allows 5.625 minutes. Six minutes yields 48,000. |
 | Could an earlier rollback fit? | In **Rollout replay**, the 15-minute exercise spends three minutes detecting, nine waiting and three executing. **Roll back at detection** removes the wait but leaves a 3,000-request overrun. **Test budget limit** shows the latest start at 2.625 minutes. |
 | When should operators stop a canary? | In [Canary monitor](canary.md), select **Regression → First stop**. At minute 10, the failure rate exceeds the control by 2.03 percentage points. The default rule has now triggered for two consecutive minutes. Operational cases start empty and require a matching local trace. |
@@ -47,6 +56,8 @@ Compare totals for the same releases. They sum upper estimates for separate faul
 The exercises never deploy, roll back or grant approval. Canary counts come from paired samples and remain separate from modeled failure estimates and evidence.
 
 ## Convene a decision meeting
+
+**Export → Save decision report** creates a [standalone briefing](portfolio-report.md) with no scripts. Service, build, environment and owner fields are opt-in. The report includes both plans under the comparison stress point or a labeled default if none is set. The portable exercise offers an anonymous **Report** button.
 
 **Present** takes a five-part snapshot of the working proposal. Use the arrow keys to navigate. **Print slides** prints all five chapters. Reopen the presentation to refresh it. **Briefing → Print / Save PDF** gives an owner-level summary. Both are unsigned.
 
@@ -58,6 +69,6 @@ Press **Ctrl+K** or **Command+K** to find a view, release, build or owner. Use t
 
 Open the selected case in Release review, confirm its scope and check the evidence before signing. If the new tab is blocked, download the scenario and import it there. The portable exercise provides the download only.
 
-In the full workspace, **Export → Save planning session** preserves both plans with locks and custom interventions. Open the session on its own with **Load portfolio**. Eligibility is checked again. **Current inputs** and **Proposed inputs** save complete scenarios without allocation settings. Check [what each file contains](data-flow.md#portfolio-and-release-handoff) before sharing.
+In the full workspace, **Export → Save planning session** preserves both plans with locks and custom interventions. With a stress comparison active, it also saves the point and valid targets. Correct any invalid targets before exporting. Open the session on its own with **Load portfolio**. Eligibility is checked again. **Current inputs** and **Proposed inputs** save complete scenarios without allocation settings. Check [what each file contains](data-flow.md#portfolio-and-release-handoff) before sharing.
 
 For automation, see the [planning CLI](plan-releases.md) and [release checker](check-releases.md). The [sample portfolio](../examples/fleet.json) uses a fixed evaluation date. The interactive demo creates dates when it starts.

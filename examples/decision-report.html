@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Aegis Horizon · Portfolio decision report</title>
+  <style>
+* { box-sizing: border-box }
+:root { --ink: #142d3d; --slate: #475f6b; --green: #006650; --line: #c9d6d6; --pale: #e3f2eb; color: var(--ink); background: #eaf0f0 }
+body { margin: 0; font: 16px/1.5 system-ui, sans-serif; font-variant-numeric: tabular-nums; overflow-wrap: anywhere }
+main { width: min(1160px,100%); margin: 30px auto; background: #fff; border-top: 6px solid var(--ink); padding: 2.2rem clamp(20px,5vw,68px); box-shadow: 0 8px 50px #2033490b }
+h1,h2,h3,p,figure,ul { margin: 0 }
+strong { font-weight: 650 }
+p,small { color: var(--slate) }
+header,footer,.brand,.flags,.split li,h2 { display: flex; align-items: center }
+header,footer { justify-content: space-between; padding-bottom: 1.25rem; border-bottom: 1px solid var(--line); gap: 12px }
+header p { text-align: right; color: var(--ink); font-weight: 630; font-size: .96rem }
+header time { display: block; font-size: .8rem; color: var(--slate); font-weight: 450 }
+.brand { gap: .45rem; font-size: 1.33rem; font-weight: 740; letter-spacing: -.05em; line-height: 1.1 }
+.brand svg { width: 39px; flex: none }
+.flags,figcaption,.heads,h2 small,.ref,th[scope=col],footer { font: 650 .74rem/1.4 ui-monospace,monospace; letter-spacing: .07em; text-transform: uppercase; color: var(--slate) }
+.flags { margin-top: 1.5rem; flex-wrap: wrap; gap: .55rem 1.2rem }
+.flags span:first-child { background: var(--pale); color: var(--green); padding: 5px 9px }
+.flags span:last-child { margin-left: auto }
+.lead { display: grid; grid-template-columns: minmax(0,1.68fr) minmax(316px,1fr); gap: 2rem; align-items: center; padding-block: 2rem }
+h1 { font: 500 clamp(2.1rem,3.5vw,3.55rem)/1.01 Georgia,serif; letter-spacing: -.05em }
+h1 span { display: block; color: var(--green); font: 610 1.38em/1.03 system-ui,sans-serif; letter-spacing: -.065em }
+.lead p { max-width: 55ch; margin-top: 1.1rem }
+.split { border-left: 1px solid var(--line); padding-left: clamp(18px,2.4vw,36px); display: grid; grid-template-columns: 34% 1fr; gap: 1rem; align-items: center }
+figcaption { grid-column: 1/-1 }
+.ring { position: relative; display: grid; place-items: center }
+.ring svg { width: 100%; transform: rotate(-90deg) }
+.ring span { position: absolute; text-align: center; font-size: 1.42rem; font-weight: 660; line-height: 1.13 }
+.ring small { display: block; font-weight: 450; font-size: .69rem }
+.split ul { list-style: none; padding: 0 }
+.split li { gap: 7px; font-size: .83rem; margin-block: 5px }
+.split i { width: 9px; height: 9px; border-radius: 50%; flex: none }
+.split strong { margin-left: auto; font-size: .98rem }
+section { border-top: 2px solid var(--ink); padding-top: 1.1rem; margin-bottom: 2.25rem }
+h2 { gap: 14px; margin-bottom: 1rem; flex-wrap: wrap; font-size: 1.47rem; letter-spacing: -.045em }
+em { color: var(--green); font: 550 .98rem ui-monospace,monospace; letter-spacing: 0 }
+h2 small { margin-left: auto }
+.line { display: grid; grid-template-columns: 23% 12% 40% 14% 11%; align-items: center; border-bottom: 1px solid var(--line); padding: .78rem .9rem }
+.line:not(.heads) { --fill: #6c7e88 }
+.line.A { background: var(--pale); color: var(--green); --fill: #00735c }
+.line.B { --fill: #5d64ac }
+.line small { display: block; font-size: .78rem; margin-top: 2px }
+.score { text-align: right }
+.score small,.effort small,.measure small { display: none }
+.heads { padding-block: .4rem }
+.heads span:nth-last-child(-n+2) { text-align: right }
+.measure { display: flex; align-items: center; gap: 1rem; justify-content: space-between; font-size: 1.08rem }
+.measure strong { text-align: right; min-width: 7ch; max-width: 68% }
+.track { display: block; background: #dbe4e7; height: 10px; flex: 1 }
+.track i { display: block; height: 100%; background: var(--fill,#687d88) }
+.note { padding: 1rem .9rem 0; font-size: .97rem }
+.note strong { margin-right: .55rem; color: var(--green) }
+.pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1rem }
+article { padding: 1.4rem; background: #f2f6f6; --highlight: #5d64ac }
+article:first-child .trial:first-of-type { --fill: #00735c }
+article + article { --highlight: #00735c }
+h3 { font-size: 1.2rem; letter-spacing: -.03em }
+article p { margin-top: .4rem; font-size: .91rem }
+.trial { display: grid; grid-template-columns: 1fr minmax(0,auto) auto; gap: .4rem 1rem; align-items: baseline; font-size: .88rem; margin-top: 1.05rem }
+.trial strong { font-size: 1.13rem }
+.trial + .trial { --fill: var(--highlight) }
+.trial .track { grid-column: 1/-1; height: 7px; background: #dce6e7 }
+.trial + p { margin-top: 1.2rem; font-weight: 600; color: var(--ink) }
+.fine { font-size: .83rem; margin: 1rem 0 2rem }
+.pair { margin-bottom: -1rem }
+.register p { max-width: 90ch }
+.register .change { max-width: none; margin-top: 1.5rem; padding: .9rem; background: #f0effb; color: #424a83; font-size: .95rem }
+.change strong { margin-right: .45rem }
+table { border-collapse: collapse; width: 100%; margin-top: 1.15rem; table-layout: fixed; font-size: .88rem }
+td,th { padding: .83rem .45rem; border-bottom: 1px solid var(--line); text-align: right }
+table th:first-child { width: 11%; text-align: left }
+table.named th:first-child { width: 19% }
+table th:nth-child(2) { width: 19%; text-align: left }
+table th:last-child { width: 29%; text-align: left }
+table th strong,table th small,.work span,.task strong { display: block }
+table th small { font-weight: 450; font-size: .8rem }
+tbody tr:nth-child(odd) { background: #f4f7f7 }
+td.work,.task { text-align: left }
+.work span + span,.task { color: var(--slate) }
+.eligible { color: var(--green) }
+.blocked,.proof,.over { color: #9c440b }
+.task strong { margin-bottom: .15rem }
+footer { border-top: 1px solid var(--line); border-bottom: 0; padding: 1.2rem 0 0; font-size: .7rem }
+@media screen and (max-width: 960px) {
+  main { margin: 0 auto; padding-inline: 3vw }
+  .lead { gap: 1rem; grid-template-columns: 1fr minmax(305px,42%) }
+  .line { grid-template-columns: 25% 12% 35% 16% 12% }
+  table { font-size: .82rem }
+}
+@media screen and (max-width: 780px) {
+  main { padding: 1.2rem 5vw }
+  .brand { font-size: 1.05rem }
+  .brand svg { width: 32px }
+  header p,header time { font-size: .74rem }
+  .flags { font-size: .65rem; gap: .65rem }
+  .flags span:last-child { margin-left: 0 }
+  .lead,.pair { grid-template-columns: minmax(0,1fr) }
+  .lead { padding-block: 1.4rem }
+  .lead p { font-size: .92rem }
+  .split { padding: 0; border: 0; max-width: 365px }
+  .ring span { font-size: 1.12rem }
+  .ring small { font-size: .62rem }
+  h2 { font-size: 1.25rem; gap: 8px }
+  h2 small { font-size: .65rem; margin-left: 0 }
+  .line { padding: .7rem .55rem; grid-template-columns: 1fr 1fr 1fr; gap: .6rem; font-size: .92rem }
+  .line > div:first-child,.measure { grid-column: 1/-1 }
+  .line > div:first-child { display: flex; align-items: center; justify-content: space-between; gap: .6rem }
+  .line > div:first-child small { text-align: right }
+  .measure { grid-row: 2 }
+  .heads { display: none }
+  .score small,.effort small,.measure small { display: block; font-size: .72rem }
+  .measure small { grid-column: 1/-1 }
+  .measure { display: grid; grid-template-columns: 1fr auto; gap: 1px .8rem }
+  .measure strong { max-width: none }
+  .note { padding-inline: 0 }
+  article { padding: 1rem }
+  .trial { gap: .4rem .7rem }
+  .trial strong { font-size: 1rem }
+  table,tbody { display: block }
+  thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  tbody tr { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); padding: .88rem; gap: .8rem; border-top: 1px solid var(--line) }
+  td,th { border: 0; padding: 0; text-align: left }
+  table th:first-child,table.named th:first-child,.task,.work { width: auto; grid-column: 1/-1 }
+  td[data-label]::before { content: attr(data-label); display: block; font-size: .72rem; color: var(--slate); font-weight: 500 }
+  footer { flex-wrap: wrap }
+}
+@page { size: A4; margin: 15mm }
+@media print {
+  :root { background: white; print-color-adjust: exact; -webkit-print-color-adjust: exact; font-size: 12px }
+  main { width: 100%; margin: 0; padding: 1rem 0 0; box-shadow: none }
+  .lead { grid-template-columns: minmax(0,1.5fr) minmax(225px,1fr); gap: 1rem }
+  h1 { font-size: 3rem }
+  .split { gap: .7rem; padding-left: 1rem }
+  .split li { font-size: .88rem }
+  .line { grid-template-columns: 25% 11% 36% 16% 12% }
+  .register { break-before: page }
+  tr,article,.line,footer { break-inside: avoid }
+  thead { display: table-header-group }
+  th,td { padding: .72rem .35rem }
+  table { font-size: .9rem }
+}
+</style>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="brand"><svg aria-hidden="true" viewBox="0 0 128 128" fill="none" stroke-linecap="round" stroke-width="8">
+        <path d="M64 15 103 29v29c0 25-15 46-39 56-24-10-39-31-39-56V29l39-14Z" stroke="#00735c"/>
+        <path d="M38 51h34a13 13 0 1 1 0 26H55M90 50h-8M73 79h19M41 79h7" stroke="#142d3d"/>
+      </svg>Aegis Horizon</div>
+      <p>Portfolio decision report <time datetime="2026-12-26T00:00:00.000Z">2026-12-26 · 00:00 UTC</time></p>
+    </header>
+    <div class="flags"><span>Synthetic exercise</span><span>Unsigned · Advisory only</span><span>Names omitted</span></div>
+    <div class="lead"><div><h1><span>328,000</span> fewer modeled failures</h1>
+      <p>Plan A uses 8 engineer-days. 6 of 6 releases fit their limits.
+      3 qualify for owner review.</p></div><figure class="split"><figcaption>Plan A · Review status</figcaption>
+    <div class="ring" aria-hidden="true"><svg viewBox="0 0 104 104" fill="none" stroke-width="10"><circle cx="52" cy="52" r="43" pathLength="100" stroke="#00735c"
+      stroke-dasharray="50 100" stroke-dashoffset="-0"/><circle cx="52" cy="52" r="43" pathLength="100" stroke="#b55c0d"
+      stroke-dasharray="50 100" stroke-dashoffset="-50"/></svg>
+      <span>6<small>releases</small></span></div>
+    <ul><li><i style="background:#00735c"></i>Eligible for review<strong>3</strong></li><li><i style="background:#b55c0d"></i>Evidence gaps only<strong>3</strong></li><li><i style="background:#a33945"></i>Other holds<strong>0</strong></li><li><i style="background:#637384"></i>Deferred<strong>0</strong></li></ul></figure></div>
+    <section><h2><em>01</em> Allocation</h2>
+    <div class="line heads"><span>Strategy</span><span>Days used</span><span>Modeled failures</span><span>Within limit</span><span>Eligible</span></div>
+    <div class="line ">
+      <div><strong>Current</strong><small>Before intervention</small></div>
+      <div class="effort"><small>Days used</small>—</div>
+      <div class="measure"><small>Modeled failures</small><span class="track" aria-hidden="true"><i style="width:100.0000%"></i></span><strong>508,000</strong></div>
+      <div class="score"><small>Within limit</small>4 / 6</div>
+      <div class="score"><small>Eligible</small>3 / 6</div>
+    </div>
+    <div class="line A">
+      <div><strong>Plan A</strong><small>Meet more limits · 0 locked</small></div>
+      <div class="effort"><small>Days used</small>8 / 8</div>
+      <div class="measure"><small>Modeled failures</small><span class="track" aria-hidden="true"><i style="width:35.4331%"></i></span><strong>180,000</strong></div>
+      <div class="score"><small>Within limit</small>6 / 6</div>
+      <div class="score"><small>Eligible</small>3 / 6</div>
+    </div><div class="line B">
+      <div><strong>Plan B</strong><small>Custom allocation · 0 locked</small></div>
+      <div class="effort"><small>Days used</small>12 / 12</div>
+      <div class="measure"><small>Modeled failures</small><span class="track" aria-hidden="true"><i style="width:13.7795%"></i></span><strong>70,000</strong></div>
+      <div class="score"><small>Within limit</small>6 / 6</div>
+      <div class="score"><small>Eligible</small>5 / 6</div>
+    </div>
+    <p class="note"><strong>Decision point</strong> Plan B would use 4 more engineer-days, make 2 more releases eligible for review and reduce modeled failures by 110,000.</p></section>
+    <section><h2><em>02</em> Rehearsals <small>Active releases</small></h2>
+    <div class="pair">
+      <article><h3>Which plan holds up under stress?</h3><p>Traffic +20% · Recovery time +10%. Both plans use the same increase and retain their limits.</p>
+    <div class="trial"><span>Plan A</span><strong>237,600</strong>
+    <span>5 / 6 fit</span><span class="track" aria-hidden="true"><i style="width:100.0000%"></i></span></div>
+    <div class="trial"><span>Plan B</span><strong>92,400</strong>
+    <span>6 / 6 fit</span><span class="track" aria-hidden="true"><i style="width:38.8889%"></i></span></div><p>R01 crosses the limit under stress in A.</p></article>
+      <article><h3>What if services fail together?</h3>
+        <p>A separate drill for plan A assumes two minutes to detection, up to two teams and rollback in one fifth of recovery time.</p>
+        <div class="trial"><span>List order</span><strong>163,980</strong>
+    <span>6 / 6 fit</span><span class="track" aria-hidden="true"><i style="width:100.0000%"></i></span></div>
+        <div class="trial"><span>Optimized</span><strong>104,930</strong>
+    <span>6 / 6 fit</span><span class="track" aria-hidden="true"><i style="width:63.9895%"></i></span></div>
+        <p>Reordering cuts modeled failures by 59,050.</p>
+      </article>
+    </div></section>
+    <p class="fine">Allocation totals add upper failure estimates from separate fault scenarios that may overlap. They do not predict outage frequency or count unique users. Each rehearsal uses its own scale.</p>
+    <section class="register"><h2><em>03</em> Owner actions <small>Plan A · Before release</small></h2>
+    <p>Match release numbers to the original portfolio order.
+    Each row shows the first action to take. Review all open issues before a decision.</p>
+    <table class="">
+      <thead><tr><th scope="col">Release</th><th scope="col">Intervention</th><th scope="col">A failures</th>
+      <th scope="col">Stress</th><th scope="col">Limit</th><th scope="col">Status and next action</th></tr></thead>
+      <tbody><tr>
+      <th scope="row"><span class="ref">R01</span></th>
+      <td data-label="Intervention" class="work"><span>A · Faster recovery · 2d</span><span>B · Isolate · 4d</span></td>
+      <td data-label="A failures">40,000</td>
+      <td data-label="Stress" class="over">52,800</td>
+      <td data-label="Limit">45,000</td>
+      <td class="task"><strong class="proof">Hold · Evidence</strong>Rehearse the recovery target.</td>
+    </tr><tr>
+      <th scope="row"><span class="ref">R02</span></th>
+      <td data-label="Intervention" class="work"><span>A · Keep current</span><span>B · Keep current</span></td>
+      <td data-label="A failures">18,000</td>
+      <td data-label="Stress" class="">23,760</td>
+      <td data-label="Limit">24,000</td>
+      <td class="task"><strong class="eligible">Eligible for review</strong>Confirm stop conditions with the owner.</td>
+    </tr><tr>
+      <th scope="row"><span class="ref">R03</span></th>
+      <td data-label="Intervention" class="work"><span>A · Isolate · 4d</span><span>B · Isolate · 4d</span></td>
+      <td data-label="A failures">12,000</td>
+      <td data-label="Stress" class="">15,840</td>
+      <td data-label="Limit">18,000</td>
+      <td class="task"><strong class="eligible">Eligible for review</strong>Confirm stop conditions with the owner.</td>
+    </tr><tr>
+      <th scope="row"><span class="ref">R04</span></th>
+      <td data-label="Intervention" class="work"><span>A · Keep current</span><span>B · Keep current</span></td>
+      <td data-label="A failures">4,000</td>
+      <td data-label="Stress" class="">5,280</td>
+      <td data-label="Limit">8,000</td>
+      <td class="task"><strong class="eligible">Eligible for review</strong>Confirm stop conditions with the owner.</td>
+    </tr><tr>
+      <th scope="row"><span class="ref">R05</span></th>
+      <td data-label="Intervention" class="work"><span>A · Faster recovery · 2d</span><span>B · Isolate · 4d</span></td>
+      <td data-label="A failures">100,000</td>
+      <td data-label="Stress" class="">132,000</td>
+      <td data-label="Limit">320,000</td>
+      <td class="task"><strong class="proof">Hold · Evidence</strong>Rehearse the recovery target.</td>
+    </tr><tr>
+      <th scope="row"><span class="ref">R06</span></th>
+      <td data-label="Intervention" class="work"><span>A · Keep current</span><span>B · Keep current</span></td>
+      <td data-label="A failures">6,000</td>
+      <td data-label="Stress" class="">7,920</td>
+      <td data-label="Limit">9,000</td>
+      <td class="task"><strong class="proof">Hold · Evidence</strong>Verify exposure and rehearse recovery.</td>
+    </tr></tbody>
+    </table>
+    <p class="change"><strong>Review eligibility</strong> R01, R05 are eligible only in B.</p>
+    <p class="fine">Stress shows plan A under the same traffic and recovery assumptions as the rehearsal. A dash marks a deferred release or unavailable test. Eligibility uses the unstressed plan. An owner must confirm the evidence and approve each release.</p>
+  </section>
+    <footer>Aegis Horizon 7.0 · Model 3.0.0<span>Unsigned snapshot · No deployment authorized</span></footer>
+  </main>
+</body>
+</html>

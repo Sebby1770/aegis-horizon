@@ -1,5 +1,13 @@
 # Changelog
 
+## [7.0.0] — 2026-12-26
+
+- Test the working proposal against traffic growth and slower recovery. Trace the first numerical breach and send that stress point into the exact allocation search.
+- Compare the original and replacement plans under the same assumptions. Preview the new work before adopting it. Reproduce the stressed search in the read-only planning CLI.
+- Rehearse progressive rollout stages, reserve capacity and review a specific cohort without inventing exposure evidence.
+- Export a standalone decision report with release identifiers omitted by default. The report uses no scripts or network resources.
+- Update the offline command center, comparison workflows, screenshots, walkthrough and planning guide. Keep the existing evaluator and signed decision format intact.
+
 ## [6.0.0] — 2026-12-24
 
 - Search all feasible allocations under team limits and locks. Compare the smallest budget with the three presets, preview individual trade-offs, and change work release by release. Restore custom allocations in version 2 planning sessions.

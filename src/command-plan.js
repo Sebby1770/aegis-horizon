@@ -245,7 +245,7 @@ export function renderBrief(plan, settings) {
   const headline = change ? num(change) + " fewer modeled failures" : "No reduction in modeled failures";
   const context = rows[0].scenario.synthetic ? "Synthetic exercise" : "Imported inputs";
   const stamp = rows[0].result.asOf;
-  const top = element("p", "Aegis Horizon 6.0   /   " + context + "   /   " + when(stamp) + "   /   " + strategyNames[settings.objective], "eyebrow");
+  const top = element("p", "Aegis Horizon 7.0   /   " + context + "   /   " + when(stamp) + "   /   " + strategyNames[settings.objective], "eyebrow");
   const summary = element("h2", headline);
   const score = group("plan-measures", measure("Engineer-days", daysUsed + " / " + settings.days),
     measure("Proposed impact", num(t.after)), measure("Within limit", t.withinAfter + " / " + count),
