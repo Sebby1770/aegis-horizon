@@ -22,7 +22,9 @@ export async function previewFiles(files, asOf) {
         const session = readSession(data, asOf);
         return { session, rejected, title: "Restore planning session", subtitle:
           "Saved " + when(session.saved) + " · " + session.settings.days + " days · " +
-          session.settings.locked.length + " locked. Rechecked now. Restore all releases together to preserve locks.",
+          session.settings.locked.length + " locked. " + (session.stress ?
+          "Saved test · +" + num(session.stress.traffic / 100) + "% traffic · +" + num(session.stress.recovery / 100) +
+          "% recovery time. " : "") + "Rechecked now. Restore all releases together to preserve locks.",
           entries: session.scenarios.map(scenario => ({ scenario, source: file.name })) };
       }
       if (data?.body?.schema) throw new Error("Verify this signed record in Release review → Portfolio first.");
@@ -203,7 +205,13 @@ export function bindCommandFiles({ getPlan, load, getSettings }) {
   };
 
   const exportDialog = $("exportDialog"), exportError = $("exportError");
-  $("openExport").onclick = () => { exportError.textContent = ""; exportDialog.showModal(); };
+  $("openExport").onclick = () => {
+    $("includeReportNames").checked = false;
+    $("reportPoint").textContent = getSettings().stress ?
+      "Uses the stress point in Compare plans." : "Includes a traffic and recovery stress test.";
+    exportError.textContent = "";
+    exportDialog.showModal();
+  };
   function save(exporter) {
     exportError.textContent = "";
     try {
@@ -217,8 +225,9 @@ export function bindCommandFiles({ getPlan, load, getSettings }) {
   $("saveProposed").onclick = () => save(plan =>
     download("aegis-proposed-portfolio.json", fleetFile(plan.rows.map(row => row.proposed))));
   $("saveSession").onclick = () => save(plan => {
-    const { settings, comparison } = getSettings();
-    download("aegis-planning.json", sessionFile(plan, settings, comparison));
+    const { settings, comparison, stress, goals } = getSettings();
+    if (stress && !goals) throw new Error("Correct the stress targets in Compare plans before saving a session.");
+    download("aegis-planning.json", sessionFile(plan, settings, comparison, stress, goals));
   });
   $("saveCsv").onclick = () => save(saveCsv);
 }

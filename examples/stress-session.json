@@ -1,0 +1,577 @@
+{
+  "kind": "aegis-planning",
+  "version": 3,
+  "model": "3.0.0",
+  "saved": "2026-12-26T00:00:00.000Z",
+  "scenarios": [
+    {
+      "version": 1,
+      "synthetic": true,
+      "service": "Global Sign-in",
+      "build": "auth-241",
+      "environment": "production",
+      "owner": "Identity SRE",
+      "mode": "shared",
+      "rpm": 100000,
+      "rolloutPct": 5,
+      "sharedPct": 35,
+      "overlapPct": 0,
+      "failurePct": 20,
+      "recoveryMin": 15,
+      "capacityDays": 4,
+      "window": {
+        "start": "2026-11-26T00:00:00.000Z",
+        "end": "2026-12-26T00:00:00.000Z",
+        "requests": 4320000000,
+        "spent": 1980000,
+        "sloPct": 99.95
+      },
+      "policy": {
+        "version": "1",
+        "owner": "Release director",
+        "allocationPct": 25
+      },
+      "sources": {
+        "traffic": "Synthetic 30-day sign-in aggregate",
+        "scope": "Session dependency exercise",
+        "failure": "20% conditional fault assumption",
+        "recovery": "End-to-end recovery rehearsal",
+        "budget": "Exercise reliability policy"
+      },
+      "dependencies": [
+        {
+          "from": "Sign-in",
+          "to": "Session service",
+          "required": true,
+          "shared": false,
+          "fallbackPct": 0,
+          "source": "Service catalog"
+        },
+        {
+          "from": "Returning sessions",
+          "to": "Session service",
+          "required": true,
+          "shared": true,
+          "fallbackPct": 0,
+          "source": "Cohort rehearsal"
+        },
+        {
+          "from": "Sign-in",
+          "to": "Profile cache",
+          "required": false,
+          "shared": false,
+          "fallbackPct": 100,
+          "source": "Service catalog"
+        }
+      ],
+      "evidence": [
+        {
+          "id": "fixture-scope",
+          "claim": "scope",
+          "unit": "percent",
+          "synthetic": true,
+          "service": "Global Sign-in",
+          "environment": "production",
+          "build": "auth-241",
+          "mode": "shared",
+          "value": 40,
+          "observedAt": "2026-12-25T23:00:00.000Z",
+          "expiresAt": "2026-12-26T23:00:00.000Z",
+          "reviewedAt": "2026-12-25T23:01:00.000Z",
+          "reviewer": "Exercise facilitator",
+          "source": "examples/rehearsal-fixture.json",
+          "digest": "3a86b0551db5ba940f1ebead2052744d5f07d94ead271918c0419b49d8ac7382"
+        },
+        {
+          "id": "fixture-recovery",
+          "claim": "recovery",
+          "unit": "minutes",
+          "synthetic": true,
+          "service": "Global Sign-in",
+          "environment": "production",
+          "build": "auth-241",
+          "mode": "shared",
+          "value": 15,
+          "observedAt": "2026-12-25T23:00:00.000Z",
+          "expiresAt": "2026-12-26T23:00:00.000Z",
+          "reviewedAt": "2026-12-25T23:01:00.000Z",
+          "reviewer": "Exercise facilitator",
+          "source": "examples/rehearsal-fixture.json",
+          "digest": "3a86b0551db5ba940f1ebead2052744d5f07d94ead271918c0419b49d8ac7382"
+        }
+      ]
+    },
+    {
+      "version": 1,
+      "synthetic": true,
+      "service": "Checkout API",
+      "build": "cart-085",
+      "environment": "production",
+      "owner": "Commerce SRE",
+      "mode": "shared",
+      "rpm": 50000,
+      "rolloutPct": 5,
+      "sharedPct": 27,
+      "overlapPct": 2,
+      "failurePct": 10,
+      "recoveryMin": 12,
+      "capacityDays": 4,
+      "window": {
+        "start": "2026-11-26T00:00:00.000Z",
+        "end": "2026-12-26T00:00:00.000Z",
+        "requests": 2160000000,
+        "spent": 984000,
+        "sloPct": 99.95
+      },
+      "policy": {
+        "version": "1",
+        "owner": "Release director",
+        "allocationPct": 25
+      },
+      "sources": {
+        "traffic": "Synthetic 30-day aggregate for Checkout API",
+        "scope": "Session service dependency exercise",
+        "failure": "10% conditional fault assumption",
+        "recovery": "End-to-end recovery rehearsal",
+        "budget": "Exercise reliability policy"
+      },
+      "dependencies": [
+        {
+          "from": "Checkout API",
+          "to": "Session service",
+          "required": true,
+          "shared": false,
+          "fallbackPct": 0,
+          "source": "Service catalog"
+        },
+        {
+          "from": "Saved carts",
+          "to": "Session service",
+          "required": true,
+          "shared": true,
+          "fallbackPct": 0,
+          "source": "Cohort rehearsal"
+        }
+      ],
+      "evidence": [
+        {
+          "id": "fixture-scope",
+          "claim": "scope",
+          "unit": "percent",
+          "synthetic": true,
+          "service": "Checkout API",
+          "environment": "production",
+          "build": "cart-085",
+          "mode": "shared",
+          "value": 30,
+          "observedAt": "2026-12-25T23:00:00.000Z",
+          "expiresAt": "2026-12-26T23:00:00.000Z",
+          "reviewedAt": "2026-12-25T23:01:00.000Z",
+          "reviewer": "Exercise facilitator",
+          "source": "examples/rehearsal-fixture.json",
+          "digest": "3a86b0551db5ba940f1ebead2052744d5f07d94ead271918c0419b49d8ac7382"
+        },
+        {
+          "id": "fixture-recovery",
+          "claim": "recovery",
+          "unit": "minutes",
+          "synthetic": true,
+          "service": "Checkout API",
+          "environment": "production",
+          "build": "cart-085",
+          "mode": "shared",
+          "value": 12,
+          "observedAt": "2026-12-25T23:00:00.000Z",
+          "expiresAt": "2026-12-26T23:00:00.000Z",
+          "reviewedAt": "2026-12-25T23:01:00.000Z",
+          "reviewer": "Exercise facilitator",
+          "source": "examples/rehearsal-fixture.json",
+          "digest": "3a86b0551db5ba940f1ebead2052744d5f07d94ead271918c0419b49d8ac7382"
+        }
+      ]
+    },
+    {
+      "version": 1,
+      "synthetic": true,
+      "service": "Card payments",
+      "build": "pay-142",
+      "environment": "production",
+      "owner": "Payments SRE",
+      "mode": "shared",
+      "rpm": 80000,
+      "rolloutPct": 10,
+      "sharedPct": 45,
+      "overlapPct": 5,
+      "failurePct": 15,
+      "recoveryMin": 10,
+      "capacityDays": 6,
+      "window": {
+        "start": "2026-11-26T00:00:00.000Z",
+        "end": "2026-12-26T00:00:00.000Z",
+        "requests": 3456000000,
+        "spent": 1656000,
+        "sloPct": 99.95
+      },
+      "policy": {
+        "version": "1",
+        "owner": "Release director",
+        "allocationPct": 25
+      },
+      "sources": {
+        "traffic": "Synthetic 30-day aggregate for Card payments",
+        "scope": "Ledger API dependency exercise",
+        "failure": "15% conditional fault assumption",
+        "recovery": "End-to-end recovery rehearsal",
+        "budget": "Exercise reliability policy"
+      },
+      "dependencies": [
+        {
+          "from": "Card payments",
+          "to": "Ledger API",
+          "required": true,
+          "shared": false,
+          "fallbackPct": 0,
+          "source": "Service catalog"
+        },
+        {
+          "from": "Recurring payments",
+          "to": "Ledger API",
+          "required": true,
+          "shared": true,
+          "fallbackPct": 0,
+          "source": "Cohort rehearsal"
+        }
+      ],
+      "evidence": [
+        {
+          "id": "fixture-scope",
+          "claim": "scope",
+          "unit": "percent",
+          "synthetic": true,
+          "service": "Card payments",
+          "environment": "production",
+          "build": "pay-142",
+          "mode": "shared",
+          "value": 50,
+          "observedAt": "2026-12-25T23:00:00.000Z",
+          "expiresAt": "2026-12-26T23:00:00.000Z",
+          "reviewedAt": "2026-12-25T23:01:00.000Z",
+          "reviewer": "Exercise facilitator",
+          "source": "examples/rehearsal-fixture.json",
+          "digest": "3a86b0551db5ba940f1ebead2052744d5f07d94ead271918c0419b49d8ac7382"
+        },
+        {
+          "id": "fixture-recovery",
+          "claim": "recovery",
+          "unit": "minutes",
+          "synthetic": true,
+          "service": "Card payments",
+          "environment": "production",
+          "build": "pay-142",
+          "mode": "shared",
+          "value": 10,
+          "observedAt": "2026-12-25T23:00:00.000Z",
+          "expiresAt": "2026-12-26T23:00:00.000Z",
+          "reviewedAt": "2026-12-25T23:01:00.000Z",
+          "reviewer": "Exercise facilitator",
+          "source": "examples/rehearsal-fixture.json",
+          "digest": "3a86b0551db5ba940f1ebead2052744d5f07d94ead271918c0419b49d8ac7382"
+        }
+      ]
+    },
+    {
+      "version": 1,
+      "synthetic": true,
+      "service": "Funds transfer",
+      "build": "bank-037",
+      "environment": "production",
+      "owner": "Treasury SRE",
+      "mode": "isolated",
+      "rpm": 20000,
+      "rolloutPct": 5,
+      "sharedPct": 27,
+      "overlapPct": 2,
+      "failurePct": 20,
+      "recoveryMin": 20,
+      "capacityDays": 2,
+      "window": {
+        "start": "2026-11-26T00:00:00.000Z",
+        "end": "2026-12-26T00:00:00.000Z",
+        "requests": 864000000,
+        "spent": 400000,
+        "sloPct": 99.95
+      },
+      "policy": {
+        "version": "1",
+        "owner": "Release director",
+        "allocationPct": 25
+      },
+      "sources": {
+        "traffic": "Synthetic 30-day aggregate for Funds transfer",
+        "scope": "Ledger API dependency exercise",
+        "failure": "20% conditional fault assumption",
+        "recovery": "End-to-end recovery rehearsal",
+        "budget": "Exercise reliability policy"
+      },
+      "dependencies": [
+        {
+          "from": "Funds transfer",
+          "to": "Ledger API",
+          "required": true,
+          "shared": false,
+          "fallbackPct": 0,
+          "source": "Service catalog"
+        },
+        {
+          "from": "Scheduled transfers",
+          "to": "Ledger API",
+          "required": true,
+          "shared": true,
+          "fallbackPct": 0,
+          "source": "Cohort rehearsal"
+        }
+      ],
+      "evidence": [
+        {
+          "id": "fixture-scope",
+          "claim": "scope",
+          "unit": "percent",
+          "synthetic": true,
+          "service": "Funds transfer",
+          "environment": "production",
+          "build": "bank-037",
+          "mode": "isolated",
+          "value": 5,
+          "observedAt": "2026-12-25T23:00:00.000Z",
+          "expiresAt": "2026-12-26T23:00:00.000Z",
+          "reviewedAt": "2026-12-25T23:01:00.000Z",
+          "reviewer": "Exercise facilitator",
+          "source": "examples/rehearsal-fixture.json",
+          "digest": "3a86b0551db5ba940f1ebead2052744d5f07d94ead271918c0419b49d8ac7382"
+        },
+        {
+          "id": "fixture-recovery",
+          "claim": "recovery",
+          "unit": "minutes",
+          "synthetic": true,
+          "service": "Funds transfer",
+          "environment": "production",
+          "build": "bank-037",
+          "mode": "isolated",
+          "value": 20,
+          "observedAt": "2026-12-25T23:00:00.000Z",
+          "expiresAt": "2026-12-26T23:00:00.000Z",
+          "reviewedAt": "2026-12-25T23:01:00.000Z",
+          "reviewer": "Exercise facilitator",
+          "source": "examples/rehearsal-fixture.json",
+          "digest": "3a86b0551db5ba940f1ebead2052744d5f07d94ead271918c0419b49d8ac7382"
+        }
+      ]
+    },
+    {
+      "version": 1,
+      "synthetic": true,
+      "service": "Catalog search",
+      "build": "find-167",
+      "environment": "production",
+      "owner": "Search SRE",
+      "mode": "full",
+      "rpm": 200000,
+      "rolloutPct": 5,
+      "sharedPct": 25,
+      "overlapPct": 0,
+      "failurePct": 10,
+      "recoveryMin": 15,
+      "capacityDays": 6,
+      "window": {
+        "start": "2026-11-26T00:00:00.000Z",
+        "end": "2026-12-26T00:00:00.000Z",
+        "requests": 8640000000,
+        "spent": 3040000,
+        "sloPct": 99.95
+      },
+      "policy": {
+        "version": "1",
+        "owner": "Release director",
+        "allocationPct": 25
+      },
+      "sources": {
+        "traffic": "Synthetic 30-day aggregate for Catalog search",
+        "scope": "Product index dependency exercise",
+        "failure": "10% conditional fault assumption",
+        "recovery": "End-to-end recovery rehearsal",
+        "budget": "Exercise reliability policy"
+      },
+      "dependencies": [
+        {
+          "from": "Catalog search",
+          "to": "Product index",
+          "required": true,
+          "shared": false,
+          "fallbackPct": 0,
+          "source": "Service catalog"
+        },
+        {
+          "from": "Recommendations",
+          "to": "Product index",
+          "required": true,
+          "shared": true,
+          "fallbackPct": 0,
+          "source": "Cohort rehearsal"
+        }
+      ],
+      "evidence": [
+        {
+          "id": "fixture-scope",
+          "claim": "scope",
+          "unit": "percent",
+          "synthetic": true,
+          "service": "Catalog search",
+          "environment": "production",
+          "build": "find-167",
+          "mode": "full",
+          "value": 100,
+          "observedAt": "2026-12-25T23:00:00.000Z",
+          "expiresAt": "2026-12-26T23:00:00.000Z",
+          "reviewedAt": "2026-12-25T23:01:00.000Z",
+          "reviewer": "Exercise facilitator",
+          "source": "examples/rehearsal-fixture.json",
+          "digest": "3a86b0551db5ba940f1ebead2052744d5f07d94ead271918c0419b49d8ac7382"
+        },
+        {
+          "id": "fixture-recovery",
+          "claim": "recovery",
+          "unit": "minutes",
+          "synthetic": true,
+          "service": "Catalog search",
+          "environment": "production",
+          "build": "find-167",
+          "mode": "full",
+          "value": 15,
+          "observedAt": "2026-12-25T23:00:00.000Z",
+          "expiresAt": "2026-12-26T23:00:00.000Z",
+          "reviewedAt": "2026-12-25T23:01:00.000Z",
+          "reviewer": "Exercise facilitator",
+          "source": "examples/rehearsal-fixture.json",
+          "digest": "3a86b0551db5ba940f1ebead2052744d5f07d94ead271918c0419b49d8ac7382"
+        }
+      ]
+    },
+    {
+      "version": 1,
+      "synthetic": true,
+      "service": "Mobile orders",
+      "build": "app-203",
+      "environment": "production",
+      "owner": "Mobile SRE",
+      "mode": "isolated",
+      "rpm": 60000,
+      "rolloutPct": 5,
+      "sharedPct": 32,
+      "overlapPct": 1,
+      "failurePct": 25,
+      "recoveryMin": 8,
+      "capacityDays": 2,
+      "window": {
+        "start": "2026-11-26T00:00:00.000Z",
+        "end": "2026-12-26T00:00:00.000Z",
+        "requests": 2592000000,
+        "spent": 1260000,
+        "sloPct": 99.95
+      },
+      "policy": {
+        "version": "1",
+        "owner": "Release director",
+        "allocationPct": 25
+      },
+      "sources": {
+        "traffic": "Synthetic 30-day aggregate for Mobile orders",
+        "scope": "Product index dependency exercise",
+        "failure": "25% conditional fault assumption",
+        "recovery": "End-to-end recovery rehearsal",
+        "budget": "Exercise reliability policy"
+      },
+      "dependencies": [
+        {
+          "from": "Mobile orders",
+          "to": "Product index",
+          "required": true,
+          "shared": false,
+          "fallbackPct": 0,
+          "source": "Service catalog"
+        },
+        {
+          "from": "Saved orders",
+          "to": "Product index",
+          "required": true,
+          "shared": true,
+          "fallbackPct": 0,
+          "source": "Cohort rehearsal"
+        }
+      ],
+      "evidence": [
+        {
+          "id": "fixture-scope",
+          "claim": "scope",
+          "unit": "percent",
+          "synthetic": true,
+          "service": "Mobile orders",
+          "environment": "production",
+          "build": "app-203",
+          "mode": "isolated",
+          "value": 5,
+          "observedAt": "2026-12-24T00:00:00.000Z",
+          "expiresAt": "2026-12-25T00:00:00.000Z",
+          "reviewedAt": "2026-12-24T00:01:00.000Z",
+          "reviewer": "Exercise facilitator",
+          "source": "examples/rehearsal-fixture.json",
+          "digest": "3a86b0551db5ba940f1ebead2052744d5f07d94ead271918c0419b49d8ac7382"
+        },
+        {
+          "id": "fixture-recovery",
+          "claim": "recovery",
+          "unit": "minutes",
+          "synthetic": true,
+          "service": "Mobile orders",
+          "environment": "production",
+          "build": "app-203",
+          "mode": "isolated",
+          "value": 8,
+          "observedAt": "2026-12-24T00:00:00.000Z",
+          "expiresAt": "2026-12-25T00:00:00.000Z",
+          "reviewedAt": "2026-12-24T00:01:00.000Z",
+          "reviewer": "Exercise facilitator",
+          "source": "examples/rehearsal-fixture.json",
+          "digest": "3a86b0551db5ba940f1ebead2052744d5f07d94ead271918c0419b49d8ac7382"
+        }
+      ]
+    }
+  ],
+  "settings": {
+    "days": 8,
+    "objective": "limits",
+    "locked": []
+  },
+  "comparison": {
+    "days": 12,
+    "objective": "custom",
+    "locked": [],
+    "actions": [
+      "isolate",
+      "current",
+      "isolate",
+      "current",
+      "isolate",
+      "current"
+    ]
+  },
+  "stress": {
+    "traffic": 2000,
+    "recovery": 1000
+  },
+  "goals": {
+    "within": 6,
+    "eligible": 3,
+    "impact": 180000
+  }
+}

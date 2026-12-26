@@ -41,6 +41,31 @@ The exact search covers 576 feasible combinations in the exercise. It finds an e
 
 The planner builds an allocation one release at a time. For a given cost, number within limit and number eligible, only the lowest failure total can improve a later combination. The planner keeps one set of actions per such result. A final pass discards outcomes that another allocation meets or beats on all four metrics at once. This is exact for the offered actions and independent, additive fault estimates. It assumes the stated intervention costs and does not model joint outages or a team's ability to deliver the work.
 
+## Replan for traffic growth and longer recovery
+
+```sh
+node tools/plan-releases.mjs examples/fleet.json \
+  --exercise --as-of 2026-12-17T00:00:00.000Z \
+  --traffic-bps 2000 --recovery-bps 1000 --human
+```
+
+A basis point here is 0.01 percentage points of relative growth. This tests a 20% increase in requests per minute and a 10% increase in recovery time. Use whole values from 0 through 30000. A single flag leaves the other increase at zero. Either flag activates exact search. The command rejects stress outside the shared model range and portfolios without active releases.
+
+Stress mode takes its three default targets from the selected plan before stress. The six-service exercise therefore requires three releases eligible for review, six within limit and at most 180,000 failures. Eligibility always uses baseline evidence. The solver tests coverage and upper failure estimates under stress after applying each individual action. The preset comparison retains each preset’s original choices at every budget and evaluates them under the same stress.
+
+The working proposal has 237,600 stressed failures and five within limit. Meeting both minimums requires ten engineer-days. Keeping the 180,000 ceiling takes twelve days. The example exits 1 with a four-day shortfall. Add `--max-failures 205000` for the ten-day alternative. The output includes `stress.baseline`, `stress.working`, `stress.firstCoverageDays` and, for a match, `earliest.base`. These distinguish the base and stressed measurements of the same actions.
+
+### Replay the stress point and targets saved in Compare plans
+
+```sh
+node tools/plan-releases.mjs examples/stress-session.json \
+  --exercise --as-of 2026-12-26T00:00:00.000Z --saved-stress --plan-b --human
+```
+
+This example uses the same synthetic plan as the [decision report](../examples/decision-report.html). Plan B uses twelve engineer-days, with 70,000 baseline and 92,400 stressed failures. The command exits 0. Drop `--plan-b` to evaluate the original eight-day budget under identical targets.
+
+Use `--saved-stress` with a version 3 session to reuse the saved point and targets. Each explicit goal flag overrides its saved value. To choose a different stress point, replace `--saved-stress` with one or both basis point flags. The ordinary command without stress options retains its existing unstressed behavior even for a version 3 session. The browser checks eligibility at the time of loading, so historical exercises should be replayed with the CLI at their original time. No historical override is available for operational inputs.
+
 ## Use an operational portfolio or planning session
 
 In Release command choose **Export → Current inputs** for a portfolio or **Export → Save planning session** to keep both plans and their locks. Store the file outside version control. The operational CLI uses the current system time, even for a saved session. It rejects time overrides for operational data.
@@ -53,14 +78,14 @@ npm run --silent plan:releases -- ./portfolio.json --days 8
 
 A portfolio starts with the **Meet more limits** strategy, eight days and no locks. A session starts with the working plan. Use `--plan-b` to select its saved comparison settings instead. Both plans start with the original scenarios. Locked releases keep their current configuration under every strategy. `--days` only changes the selected budget. To compare alternatives under identical goals, specify all three goal flags for both runs.
 
-| Flag | Default |
+| Flag | Default without a stress test |
 | --- | --- |
 | `--days` | Selected budget, from 0 to 72 whole engineer-days |
 | `--minimum-eligible` | Eligibility count from **Prioritize review** at the selected budget |
 | `--minimum-within` | Number within limit for the selected preset at that budget or for the saved custom allocation |
 | `--max-failures` | Upper estimate under the selected preset at that budget or for the saved custom allocation |
 
-For a version 2 session with custom actions, changing `--days` leaves that allocation’s original failure and coverage targets intact. The eligibility target still comes from **Prioritize review** at the requested budget. The report includes the saved allocation’s capacity and actual spend in `savedAllocation`. Use `--exact` to consider custom mixes when searching, even if the session contains a custom plan.
+For a saved session with custom actions, changing `--days` leaves that allocation’s original failure and coverage targets intact. The eligibility target still comes from **Prioritize review** at the requested budget. The report includes the saved allocation’s capacity and actual spend in `savedAllocation`. Use `--exact` to consider custom mixes in an unstressed search, even if the session contains a custom plan. Stress searches always include these mixes.
 
 Counts must be whole numbers from zero to the number of releases. The failure ceiling must be a non-negative safe integer. Use `--exercise` only for synthetic inputs. An optional `--as-of` requires a timezone. A file or stream must contain valid UTF-8 JSON with unique keys and at most 2,000,000 bytes. Formatted input must also fit the size limit. Each portfolio contains 1–12 distinct releases.
 
