@@ -223,7 +223,7 @@ export function portfolioReport(plan, settings, comparison, includeNames = false
     ${rehearsal(a, stress, stressFor(b, shock), active)}
     <p class="fine">Allocation totals add upper failure estimates from separate fault scenarios that may overlap. They do not predict outage frequency or count unique users. Each rehearsal uses its own scale.</p>
     ${register(a, b, proof, stress, named)}
-    <footer>Aegis Horizon 7.0 · Model ${MODEL_VERSION}<span>Unsigned snapshot · No deployment authorized</span></footer>
+    <footer>Aegis Horizon 8.0 · Model ${MODEL_VERSION}<span>Unsigned snapshot · No deployment authorized</span></footer>
   </main>
 </body>
 </html>`;

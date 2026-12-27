@@ -1,12 +1,20 @@
 # Run a release planning meeting
 
-Download and open the [single-file exercise](../examples/command-center.html) for an offline meeting with synthetic data. For the full Aegis Horizon 7.0 workspace, run `npm start` and visit [Release command](http://127.0.0.1:4173/). Both start with the same six releases. Only the full workspace can edit or import a portfolio, load canary telemetry and open [Release review](release-review.md).
+Download and open the [single-file exercise](../examples/command-center.html) for an offline meeting with synthetic data. For the full Aegis Horizon 8.0 workspace, run `npm start` and visit [Release command](http://127.0.0.1:4173/). Both start with the same six releases. Only the full workspace can edit or import a portfolio, load canary telemetry and open [Release review](release-review.md).
 
 ## Bring your own inputs
 
 - **Edit portfolio → New operational portfolio** opens a blank draft. Enter release details, a completed traffic window, policy and sources. Add dependency paths where relevant. New releases start without observations. **Review changes** shows the impact before **Apply portfolio** replaces the working inputs. See the [editor guide](portfolio-editor.md) for edits that invalidate evidence.
 - **Load portfolio** previews scenario or portfolio JSON files, or copies inputs from **Verified decisions** in the local journal. Keep 1–12 distinct releases together. Synthetic and operational data must stay separate. Import a signed file through Release review first.
 - Export a session before switching portfolios. Applying a draft or loading fresh inputs resets allocation settings, both plans’ locks and any canary trace. Discarding a draft leaves the working portfolio intact. Signed records never change.
+
+## Plan engineering work and owner reviews together
+
+[Review planner](window-search.md) searches over interventions, eligible releases and feasible slot groups. Choose **Use working total** to constrain the portfolio estimate, then pick a cell in the budget chart. Review timing and budgets are independent. Allow teams time to complete the proposed work before reviews start. In Launch windows, **Plan work for this window** transfers the start delay, length, slot count and parallel capacity into the search.
+
+Choose **Preview in B** to compare actual scheduled counts and eligibility. Apply the candidate only after checking its effects on each release. **Save planning session** retains changed review constraints with A and B. If you also set a stress test, the comparison shows both results separately. Scheduling uses the base inputs. A session restores relative timing and rechecks the evidence at the new evaluation time.
+
+**Present** in Review planner opens a dedicated four-part meeting for the candidate, with costs, tradeoffs, UTC schedule and follow-up. Use **Save agenda** or **Calendar (.ics)** for a tentative handoff. Identifiers are omitted by default. See the [export guide](review-agenda.md).
 
 ## Decide where to spend eight engineer-days
 
@@ -59,11 +67,11 @@ The exercises never deploy, roll back or grant approval. Canary counts come from
 
 **Export → Save decision report** creates a [standalone briefing](portfolio-report.md) with no scripts. Service, build, environment and owner fields are opt-in. The report includes both plans under the comparison stress point or a labeled default if none is set. The portable exercise offers an anonymous **Report** button.
 
-**Present** takes a five-part snapshot of the working proposal. Use the arrow keys to navigate. **Print slides** prints all five chapters. Reopen the presentation to refresh it. **Briefing → Print / Save PDF** gives an owner-level summary. Both are unsigned.
+In other views, **Present** takes a five-part snapshot of the working proposal. Use the arrow keys to navigate. **Print slides** prints all five chapters. Reopen the presentation to refresh it. **Briefing → Print / Save PDF** gives an owner-level summary. Both are unsigned.
 
 The meeting checks current support in [Evidence desk](evidence-desk.md), assumes a two-minute detection delay and up to two teams in [Incident room](incident-room.md), and uses up to four half-hour slots starting in 15 minutes in [Launch windows](launch-waves.md). Custom settings in those workspaces stay separate from the meeting assumptions.
 
-Press **Ctrl+K** or **Command+K** to find a view, release, build or owner. Use the arrow keys and Enter to select a match.
+On smaller screens, swipe the view list or choose **Views** to search. Press **Ctrl+K** or **Command+K** to find a view, release, build or owner. Use the arrow keys and Enter to select a match.
 
 ## Bring a release to review
 

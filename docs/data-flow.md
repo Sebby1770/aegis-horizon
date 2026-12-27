@@ -51,7 +51,7 @@ The optional draft provider receives only disposition, failed requests, release 
 
 ## Portfolio and release handoff
 
-Release command 7.0 starts with synthetic inputs. Planning, search, simulations and the [portfolio editor](portfolio-editor.md) run in the browser. A draft holds a copy of the current inputs. **Apply portfolio** replaces the working set after preview. **Verified decisions** copies selected inputs from the local journal after verification. Neither action modifies a signed record.
+Release command 8.0 starts with synthetic inputs. Planning, search, simulations and the [portfolio editor](portfolio-editor.md) run in the browser. A draft holds a copy of the current inputs. **Apply portfolio** replaces the working set after preview. **Verified decisions** copies selected inputs from the local journal after verification. Neither action modifies a signed record.
 
 A portfolio contains 1–12 unique service, build and environment combinations. Inputs and observations must all be synthetic or all operational. The file picker accepts up to 12 JSON files totaling 2,000,000 bytes. Load a planning session on its own. Its original row order keeps locks and actions attached to the intended releases. The evaluator checks the inputs and recomputes eligibility at load time. A source label or a file’s declared origin cannot verify an observation.
 
@@ -64,11 +64,12 @@ Reloading or closing the tab clears the working portfolio, drafts, locks, simula
 | File or printout | Information included |
 | --- | --- |
 | Scenario, current inputs or proposed inputs (JSON) | Full release inputs, owners, sources and underlying evidence. Portfolio exports omit strategy settings and locks. |
-| Planning session (JSON) | Original scenarios, timestamp, budgets, objectives and locks for A and B. Version 3 includes the active comparison stress point in basis points and its three targets. With no active stress point, custom interventions use version 2 and preset-only sessions use version 1. Sessions omit draft edits, raw telemetry, simulated renewals and other drill settings. |
+| Planning session (JSON) | Original scenarios, timestamp, budgets, objectives and locks for A and B. Version 4 stores the review search constraints and optionally the separate comparison stress point and goals. Schedules and eligibility are recalculated at load time. With no review constraints, a stress test uses version 3, custom interventions use version 2 and preset-only sessions use version 1. Sessions omit draft edits, raw telemetry, simulated renewals and other drill settings. |
 | Allocation or evidence CSV | Release and owner details, with intervention costs, estimates and review status in the allocation file, or evidence actions in the evidence file. |
 | [Stress sweep](stress-sweep.md) report (JSON) | Evaluation time, release numbers, numerical limits, estimates for both plans, selected increases and first breach thresholds. Omits names, dependency identifiers and evidence. |
 | [Stress planner](reserve.md) comparison (JSON) | Stress point, goals, capacity, action codes, numerical estimates, lock state and row numbers. Names and evidence are omitted. |
 | [Rollout stages](rollout-stages.md) rehearsal (JSON) | Assumed overlap, rollout steps, reserve, numerical limits and estimates. Omits names and evidence. |
+| [Review agenda](review-agenda.md) (HTML) | Script-free comparison of working and candidate plans with release numbers, UTC times, cutoffs, actions, failure totals and exclusions. Service, build, environment and owner fields require a per-download opt-in. |
 | [Decision report](portfolio-report.md) (HTML) | Script-free snapshot of two proposals, stress, incident response and review status. No names by default. Opting in adds service, build, environment and owner. |
 | Canary report (JSON) | Full replay interval, guardrails, release status, aggregate failure counts, first stop and final signal. Omits release identifiers and raw samples. |
 | Presentation or printed briefing | Service names and modeled results. The briefing includes owner actions. |

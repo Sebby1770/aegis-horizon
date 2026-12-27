@@ -1,14 +1,47 @@
-# Aegis Horizon 7.0
+# Aegis Horizon 8.0
 
-**Your eight-day release plan fits every failure limit. Does it still fit if traffic rises 20% and recovery takes 10% longer?**
+**Can you fit five release reviews into 90 minutes without raising the failure budget?**
 
-Aegis Horizon helps engineering teams decide which releases to fund, what evidence to request and where to stop a rollout. Start with the six-service exercise, [build your own portfolio](docs/portfolio-editor.md) of up to twelve releases, or run the [planning CLI](docs/plan-releases.md). The browser runs the calculations locally.
+Aegis Horizon helps engineering teams decide which work to fund before a release. It compares interventions, checks whether the evidence will still be current at review time and keeps services with shared dependencies out of the same slot. Run the six-service exercise in your browser or [build a portfolio](docs/portfolio-editor.md) of up to twelve releases.
 
-[**Open Release command**](https://sebby1770.github.io/aegis-horizon/) · [Watch the walkthrough](https://sebby1770.github.io/aegis-horizon/examples/command-tour.mp4) · [Read the decision report](https://sebby1770.github.io/aegis-horizon/examples/decision-report.html) · [Get the offline exercise](examples/command-center.html)
+[**Open the review planner**](https://sebby1770.github.io/aegis-horizon/#reviews) · [Watch the walkthrough](https://sebby1770.github.io/aegis-horizon/examples/command-tour.mp4) · [View the four slides](https://sebby1770.github.io/aegis-horizon/examples/review-meeting.pdf) · [Read the agenda](https://sebby1770.github.io/aegis-horizon/examples/review-agenda.html)
 
-[![Release command showing six services, the upstream systems they share and the first budget breach under stress.](assets/command-preview.png)](https://sebby1770.github.io/aegis-horizon/)
+[![Review planner showing a twelve-day allocation, five tentative reviews in three slots and the tradeoff between budget and time.](assets/reviews-preview.png)](https://sebby1770.github.io/aegis-horizon/#reviews)
 
-## What four more engineer-days buy
+## What a fifth review costs
+
+In the exercise, eight engineer-days can fund five reviews. Each service stays within its own limit. The catch is that the total modeled failures would rise from 180,000 to 355,000. Keeping the original ceiling makes the fifth review a **twelve-day decision**.
+
+| Engineering budget | Slots available | Failure ceiling | Reviews scheduled | Effort used | Modeled failures |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 8 days | 3 | None | 5 | 8 days | 355,000 |
+| 8 days | 3 | 180,000 | 3 | 8 days | 180,000 |
+| 10 days | 2 | 180,000 | 4 | 10 days | 95,000 |
+| 12 days | 2 | 180,000 | 4 | 10 days | 95,000 |
+| **12 days** | **3** | **180,000** | **5** | **12 days** | **70,000** |
+
+1. Open **Review planner** and choose **Use working total**. Eligibility alone is insufficient. Evidence must remain valid through the close of each slot.
+2. In the chart, choose **12 days and two slots**, then **12 days and three slots**. The extra slot lets Global Sign-in join the schedule. Mobile orders still needs fresh evidence.
+3. Choose **Present** to walk through the decision or **Save agenda** for a printable report. **Preview in B** lets you inspect the changes before adopting them.
+4. Try **Replan one minute later**. In the [saved example](examples/review-session.json), 21:29 UTC is the last start that fits all five reviews. At 21:30 the last slot closes exactly when the evidence expires.
+
+The planner assumes the proposed work is complete before reviews begin. Delivery dates require a separate check. All figures above use synthetic data. The totals combine upper estimates for separate fault scenarios. The schedule is tentative and Aegis never grants approval or deploys a release.
+
+Reproduce the example at its original evaluation time from the repository root.
+
+```sh
+node tools/plan-reviews.mjs examples/review-session.json \
+  --exercise --as-of 2026-12-26T00:00:00.000Z --minimum-reviews 5 --human
+```
+
+[How the search works](docs/window-search.md) · [Planning CLI and exit codes](docs/plan-reviews.md) · [Agenda and calendar privacy](docs/review-agenda.md) · [Download the offline exercise](examples/command-center.html)
+
+## What happens when traffic rises?
+
+[**Release command**](https://sebby1770.github.io/aegis-horizon/) shows which releases share a dependency, how much capacity remains and where the working proposal would first exceed a failure limit.
+
+[![Six services, the upstream systems they share and the first budget breach under stress.](assets/command-preview.png)](https://sebby1770.github.io/aegis-horizon/)
+
 
 The working proposal brings the upper estimate down from 508,000 to 180,000 failures across separate fault scenarios. Add 20% traffic and 10% recovery time. Global Sign-in would reach 52,800 failures against its 45,000 limit. The portfolio total rises to 237,600.
 
@@ -87,7 +120,7 @@ Dispatching in list order gives 282,750 modeled failures. Minimizing failures cu
 
 ## Work offline or automate the comparison
 
-On GitHub, choose **Download raw file** for the [portable command center](examples/command-center.html). Open the HTML file in a browser. All twelve views run locally with synthetic inputs. Use the full workspace for importing releases, saving planning sessions and handing a proposal to an independent review.
+On GitHub, choose **Download raw file** for the [portable command center](examples/command-center.html). Open the HTML file in a browser. All thirteen views run locally with synthetic inputs. Use the full workspace for importing releases, saving planning sessions and handing a proposal to an independent review.
 
 The [planning CLI](docs/plan-releases.md) reproduces the exercise at the fixture’s original observation time. This command returns the eight-day allocation. Omit `--exact` to see the two-day shortfall when restricted to presets.
 
@@ -184,7 +217,7 @@ Scores are deterministic outputs of the included scenario models. Teams can use 
 - **Save** writes the current twin under the profile name. **Save As** lets you name another profile. **Load** restores its mission, lens, horizon, pressures, safeguards and evidence history.
 - **Snapshot** records the scores and inputs at a point in time. The workspace holds up to 40 snapshots. Capturing a new one at capacity replaces the oldest entry in the list.
 - **Export** in Local Profile downloads a JSON backup containing all named profiles, the active name, current settings, and snapshots. **Import** restores the current twin and merges the backup. If a name already belongs to different settings, the imported profile receives a numbered suffix. Re-importing the same backup reuses matching profiles and snapshot IDs. Existing snapshots have priority when the list is full.
-- Older single-profile saves, separate snapshot stores, and v1 portfolio files are supported. A portfolio import writes profiles and snapshots together.
+- Studio saves profiles and snapshots together in an IndexedDB transaction, so two tabs can capture baselines at the same time. The first successful save migrates older local profiles and snapshots. Version 1 portfolio files still import. If the browser blocks the database, **Session only** appears. Export your current settings before closing the tab.
 - **Share link** encodes a single scenario in the URL fragment, which stays in the browser during an HTTP request. Anyone with the link can read the settings it contains.
 
 ## Export and verify a policy packet
@@ -204,6 +237,10 @@ WebCrypto is available on HTTPS and localhost in supported browsers. Without it,
 | `[` / `]` | Previous or next beat |
 | `S` | Sign and download the JSON packet |
 | `?` / `Esc` | Open keyboard help or close a dialog |
+
+## Regenerate the public examples
+
+Run `npm run demo` to rebuild the portable HTML, saved scenarios and anonymous reports from the built-in exercise. The test suite checks those files against the source. After installing the browser tools below, `npm run capture` refreshes the screenshots, both slide decks and the one-page brief from a fresh Chromium session. Add `-- --tour` to record the captioned MP4. Recording also requires FFmpeg on the path. These commands overwrite the corresponding files in `assets/` and `examples/`.
 
 ## Validate
 
@@ -236,6 +273,7 @@ node managed/browser-test.mjs
 - `src/scenario-workbench.js` compares unsigned proposals. `src/portfolio-ops.js` groups verified decisions into current actions and prior revisions.
 - `src/historical.js` and `src/pilot-planning.js` provide historical replay, reviewer feedback and the operating case.
 - `src/studio-evidence.js`, `src/studio-planner.js` and `src/safeguard-plans.js` manage claim history and constrained planning.
+- `src/window-search.js` jointly prices interventions and review schedules. `src/review-window.js` shares the budget chart and deadline calculations across the browser and `tools/plan-reviews.mjs`.
 - `src/strategy.js` compares working plans. `src/evidence-desk.js` forecasts evidence deadlines, `src/launch-waves.js` schedules owner reviews and `src/incident-room.js` optimizes simulated recovery queues. `src/council.js` builds the decision meeting.
 - `index.html`, `src/command.js`, `src/fleet-model.js` and `src/command-plan.js` connect the portfolio to the shared evaluator. `tools/build-command.mjs` packages the offline exercise.
 - `src/assurance-lab.js` and `src/rollout-replay.js` model sensitivity and recovery timing. `tools/check-releases.mjs` evaluates local files for automation.

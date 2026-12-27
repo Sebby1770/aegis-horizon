@@ -112,7 +112,12 @@ test("a portfolio restores its named profile, current twin and snapshot after re
   await expect(evidence).not.toBeChecked();
 });
 
-test("two tabs capturing snapshots keep both baselines", async ({ page, context }) => {
+async function expectBaselines(tab, ...names) {
+  await expect(tab.locator("#snapshotCount")).toHaveText(String(names.length));
+  for (const name of names) await expect(tab.locator("#snapshotList")).toContainText(name);
+}
+
+test("two tabs capturing snapshots keep both baselines and synchronize deletion", async ({ page, context }) => {
   const other = await context.newPage();
   await other.goto("/studio.html");
   await expect(other.locator("#profileState")).toHaveText("Ready");
@@ -122,9 +127,83 @@ test("two tabs capturing snapshots keep both baselines", async ({ page, context 
     await tab.getByLabel("Snapshot name").fill(`Baseline ${index + 1}`);
   }));
   await Promise.all(tabs.map(tab => tab.locator("#captureSnapshotButton").click()));
-  for (const tab of tabs) {
-    await expect(tab.locator("#snapshotCount")).toHaveText("2");
-    await expect(tab.locator("#snapshotList")).toContainText("Baseline 1");
-    await expect(tab.locator("#snapshotList")).toContainText("Baseline 2");
-  }
+  for (const tab of tabs) await expectBaselines(tab, "Baseline 1", "Baseline 2");
+  await other.reload();
+  await expectBaselines(other, "Baseline 1", "Baseline 2");
+
+  await page.locator("#snapshotList li").filter({ hasText: "Baseline 1" }).getByRole("button", { name: "Del" }).click();
+  for (const tab of tabs) await expectBaselines(tab, "Baseline 2");
+  await other.reload();
+  await expectBaselines(other, "Baseline 2");
+  await expect(other.locator("#snapshotList")).not.toContainText("Baseline 1");
+});
+
+test("the first save preserves a legacy portfolio and its earlier snapshots", async ({ page }) => {
+  const key = "aegis-horizon-portfolio-v1";
+  await page.evaluate(key => {
+    const current = {
+      mission: "port", lens: "board", horizon: 90, savedAt: "2026-12-01T09:00:00.000Z",
+      pressure: { agent: 41, supplier: 55, data: 36 },
+      controls: { approvals: true, recovery: true, attestation: true, privacy: false }
+    };
+    localStorage.setItem(key, JSON.stringify({
+      version: 1, profiles: { "Port rehearsal": current }, activeProfile: "Port rehearsal", current,
+      snapshots: [{
+        ...current, id: "snap-port-1", name: "Prior baseline", capturedAt: current.savedAt,
+        code: "AP-29", integrity: 70, continuity: 81, decisionLoad: 3, coverage: 76
+      }]
+    }));
+  }, key);
+  await page.reload();
+  await expectBaselines(page, "Prior baseline");
+  await page.getByRole("link", { name: "Controls", exact: true }).click();
+  await page.getByLabel("Snapshot name").fill("New baseline");
+  // Simulate an aborted write after the browser accepted the request.
+  const previous = await page.evaluate(key => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (...args) {
+      IDBObjectStore.prototype.put = put;
+      const request = put.apply(this, args);
+      this.transaction.abort();
+      return request;
+    };
+    return localStorage.getItem(key);
+  }, key);
+  expect(previous).toContain("Prior baseline");
+  await page.locator("#captureSnapshotButton").click();
+  await expect(page.locator("#profileState")).toHaveText("Could not save locally");
+  await expectBaselines(page, "Prior baseline");
+  expect(await page.evaluate(key => localStorage.getItem(key), key)).toBe(previous);
+
+  // Retry the same capture. Only the completed write may retire the old data.
+  await page.locator("#captureSnapshotButton").click();
+  await expectBaselines(page, "Prior baseline", "New baseline");
+  await expect(page.locator("#profileState")).toHaveText("Snapshot saved");
+  expect(await page.evaluate(key => localStorage.getItem(key), key)).toBeNull();
+  await page.reload();
+  await expectBaselines(page, "Prior baseline", "New baseline");
+  await expect(page.locator("#profileList")).toContainText("Port rehearsal");
+  await expect(page.getByLabel("Profile name")).toHaveValue("Port rehearsal");
+  await expect(page.locator("#missionTitle")).toHaveText("Autonomous port trust choreography");
+  await expect(page.getByLabel("Signed system evidence")).toBeChecked();
+});
+
+test("blocked Studio storage keeps the current twin available for export", async ({ page }, testInfo) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "indexedDB", {
+      get() { throw new DOMException("Storage disabled", "SecurityError"); }
+    });
+  });
+  await page.reload();
+  await expect(page.locator("#profileState")).toHaveText("Session only");
+  await page.getByRole("link", { name: "Controls", exact: true }).click();
+  await page.locator("#captureSnapshotButton").click();
+  await expect(page.locator("#profileState")).toHaveText("Could not save locally");
+  await expectBaselines(page);
+  const path = testInfo.outputPath("session.json");
+  await downloadFrom(page, page.locator("#exportPortfolioButton"), path);
+  const exported = JSON.parse(await readFile(path, "utf8"));
+  expect(exported.current.mission).toBeTruthy();
+  expect(exported.snapshots).toEqual([]);
+  expect(await page.evaluate(() => localStorage.getItem("aegis-horizon-portfolio-v1"))).toBeNull();
 });

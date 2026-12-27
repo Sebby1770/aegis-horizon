@@ -56,3 +56,101 @@
   #meeting .deck-slide:last-child { break-after: auto; }
   #meeting .deck-slide h2 { font-size: 34pt; }
 }
+
+/* A Review planner meeting uses the selected window and its candidate. */
+.rd-meeting .deck-header,.rd-meeting .deck-footer { padding-block: 12px; gap: 7px; }
+.rd-slide { --sea: #79d8ff; --sheet: #0a1723; --edge: #2e495d; }
+.command .rd-slide h2 { max-width: none; font-size: clamp(2rem,4vw,3.45rem); }
+.rd-slide .deck-lead { max-width: 84ch; }
+.rd-pair,.rd-grid,.rd-slots,.rd-actions { display: grid; align-content: center; gap: 12px; flex: 1; min-width: 0; }
+.rd-pair { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; }
+.rd-allocation { --tone: var(--sea); display: grid; align-content: start; gap: 14px; padding: clamp(15px,2vw,26px); background: var(--sheet); border: 1px solid var(--edge); border-radius: 14px; }
+.rd-chosen { --tone: var(--mint); border-color: #357c70; background: linear-gradient(115deg,#133732,#0c2529); }
+.rd-label,.rd-reviews,.rd-cost { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.rd-label { justify-content: space-between; }
+.rd-label > span { font-size: 1.04rem; font-weight: 620; }
+.rd-reviews { align-items: center; color: var(--tone); }
+.rd-reviews strong { font-size: clamp(2.5rem,4.7vw,3.8rem); line-height: 1; letter-spacing: -.06em; }
+.rd-meter { flex: 1; display: flex; gap: 4px; margin-left: .65rem; }
+.rd-meter i { flex: 1; height: 26px; border-radius: 4px; background: #304553; }
+.rd-meter i.in { background: var(--tone); }
+.rd-cost { padding-top: 12px; border-top: 1px solid var(--edge); }
+.rd-cost strong { font-size: 1.65rem; line-height: 1; letter-spacing: -.035em; }
+.rd-long strong { font-size: 1.24rem; }
+.rd-alert { color: var(--amber); }
+.rd-grid { gap: 4px; }
+.rd-head,.rd-tier { display: grid; grid-template-columns: minmax(102px,.47fr) repeat(2,minmax(0,1fr)); align-items: center; gap: clamp(12px,2.5vw,40px); padding: .78rem 1rem; }
+.rd-head { padding-block: 0 .4rem; }
+.rd-head small,.rd-time small { font: 550 .78rem/1.4 ui-monospace,monospace; text-transform: uppercase; letter-spacing: .04em; }
+.rd-tier { border: 1px solid transparent; border-top-color: var(--edge); }
+.rd-target { background: #113434; border-color: #397c6f; border-radius: 9px; }
+.rd-target > strong { color: var(--mint); }
+.rd-price { display: grid; gap: 8px; --tone: var(--muted); }
+.rd-price .rd-label { gap: 4px 12px; }
+.rd-current { --tone: var(--mint); }
+.rd-current strong { color: var(--mint); }
+.rd-rule { height: 7px; border-radius: 5px; background: #2a4252; }
+.rd-rule i { display: block; height: 100%; border-radius: inherit; background: var(--tone); }
+.rd-miss { color: var(--amber); font-size: .92rem; }
+.rd-slot,.rd-line { display: grid; align-items: center; gap: 20px; background: var(--sheet); border: 1px solid var(--edge); border-radius: 10px; padding: 14px 20px; }
+.rd-slot { grid-template-columns: 145px minmax(0,1fr); }
+.rd-time { display: grid; border-right: 1px solid var(--steel); gap: 4px; color: var(--sea); }
+.rd-participants { display: flex; gap: 6px; flex-wrap: wrap; }
+.rd-participants span { padding: .48rem .74rem; font-weight: 550; background: #173b38; border-radius: 6px; color: var(--mint); }
+.rd-dense { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px; }
+.rd-dense .rd-slot { padding: 8px 12px; gap: 10px; grid-template-columns: 130px minmax(0,1fr); }
+.rd-dense .rd-participants span { padding: 3px 6px; font-size: .85rem; }
+.rd-line { grid-template-columns: 45px minmax(130px,1fr) minmax(0,2.7fr); }
+.rd-line strong { color: var(--mint); font-size: 1.2rem; text-align: center; }
+.rd-line > span { font-weight: 600; }
+.rd-line > small { font-size: .97rem; }
+@media screen and (max-width: 800px) {
+  .rd-pair,.rd-dense { grid-template-columns: minmax(0,1fr); gap: .62rem; }
+  .rd-allocation { gap: 9px; }
+  .rd-reviews strong { font-size: 2rem; }
+  .rd-meter i { height: 14px; }
+  .rd-cost { padding-top: 9px; }
+  .rd-cost strong { font-size: 1.32rem; }
+  .rd-slot { padding: 12px; grid-template-columns: 124px minmax(0,1fr); gap: 10px; }
+  .rd-line { gap: 8px; padding: 10px; grid-template-columns: 36px minmax(0,1fr); }
+  .rd-line > small { grid-column: 2; }
+  .rd-head,.rd-tier { gap: 10px; padding: 10px 6px; grid-template-columns: minmax(0,.7fr) repeat(2,minmax(0,1fr)); font-size: .94rem; }
+}
+@media screen and (max-width: 560px) {
+  .command .rd-meeting .deck-footer button,.command .rd-meeting .deck-header button { font-size: .76rem; padding: 6px; }
+  .rd-meeting .deck-header .row { gap: 5px; }
+  .rd-meeting .deck-footer .eyebrow { font-size: .67rem; letter-spacing: .04em; }
+  .rd-meeting .deck-header,.rd-meeting .deck-footer { padding: 10px 8px; }
+  .rd-slide { gap: 12px; }
+  .rd-allocation { padding: 12px; }
+  .rd-participants span { padding: .3rem .45rem; font-size: .92rem; }
+  .rd-slot,.rd-dense .rd-slot { grid-template-columns: minmax(0,1fr); }
+  .rd-time { display: flex; justify-content: space-between; border-right: 0; flex-wrap: wrap; }
+  .rd-time small,.rd-head small { font-size: .69rem; }
+  .rd-head,.rd-tier { gap: 6px; font-size: .87rem; }
+  .rd-price small { font-size: .78rem; }
+  .rd-meter { margin-left: 0; gap: 3px; }
+  .rd-rule { height: 5px; }
+}
+@media print {
+  #meeting .rd-slide { padding: 14mm; gap: 14px; -webkit-print-color-adjust: exact; }
+  #meeting .rd-slide h2 { font-size: 31pt; }
+  .rd-slide .deck-lead { font-size: 15pt; }
+  .rd-slide .deck-note { padding-top: 12px; font-size: 11.5pt; }
+  .rd-dense .rd-slot { padding: 6px 12px; }
+  .rd-actions { gap: 8px; }
+  .rd-line { padding: 9px 15px; }
+  .rd-slide .deck-overline,.rd-slide .deck-overline span + span { font-size: 10pt; }
+  .rd-slide .rd-label,.rd-slide .rd-participants,.rd-slide .rd-line > span,.rd-slide .rd-tier { font-size: 14pt; }
+  .rd-slide .rd-label > span { font-size: 16pt; }
+  .rd-slide .rd-label small,.rd-allocation small,.rd-line > small,.rd-head small { font-size: 12pt; }
+  .rd-slide .rd-line { min-height: 65px; }
+  .rd-slide .rd-line > strong { font-size: 15pt; }
+  .rd-slide .rd-time strong { font-size: 14pt; }
+  .rd-slide .rd-dense .rd-time strong { font-size: 11pt; }
+  .rd-slide .rd-time small { font-size: 10pt; }
+  .rd-slide .rd-time { gap: 2px; }
+  .rd-slide .rd-rule { height: 9px; }
+  .rd-slide .rd-tier { padding-block: 15px; }
+  .rd-slide .rd-price { gap: 10px; }
+}

@@ -1,12 +1,14 @@
 {
   "name": "aegis-horizon",
-  "version": "7.0.0",
+  "version": "8.0.0",
   "description": "Plan releases across services, rehearse rollback, verify scoped evidence and replay signed decisions locally.",
   "type": "module",
   "scripts": {
     "start": "python3 tools/serve.py",
+    "capture": "node tools/capture-command.mjs",
     "demo": "node tools/build-demo.mjs && node tools/build-command.mjs && node tools/build-exercise.mjs",
     "check:releases": "node tools/check-releases.mjs",
+    "plan:reviews": "node tools/plan-reviews.mjs",
     "plan:releases": "node tools/plan-releases.mjs",
     "test": "node tools/validate.mjs && node tools/build-demo.mjs --check && node tools/build-command.mjs --check && node tools/build-exercise.mjs --check && node --test tools/*.test.mjs",
     "test:browser": "playwright test",

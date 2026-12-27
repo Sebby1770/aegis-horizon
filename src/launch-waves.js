@@ -32,7 +32,7 @@ function cutoff(s, result) {
   return limits.filter(limit => Number.isFinite(limit.time)).sort((a, b) => a.time - b.time)[0];
 }
 
-function conflict(a, b) {
+export function waveConflict(a, b) {
   if (key(a.scenario.owner) === key(b.scenario.owner)) return "Same owner · " + a.scenario.owner;
   if (key(a.scenario.service) === key(b.scenario.service)) return "Same service · " + a.scenario.service;
   const targets = new Set([b.scenario.service, ...b.upstreams].map(key));
@@ -51,7 +51,7 @@ function pack(candidates, parallel, slots) {
   const last = new Uint16Array(size);
   const waiting = new Uint32Array(size);
   const conflicts = candidates.map(a => candidates.reduce((bits, b, i) =>
-    a !== b && conflict(a, b) ? bits | (1 << i) : bits, 0));
+    a !== b && waveConflict(a, b) ? bits | (1 << i) : bits, 0));
   finish[0] = 0;
   latest[0] = MAX_RELEASES;
   // Higher bits represent earlier deadlines, then earlier portfolio entries.
@@ -89,7 +89,7 @@ function pack(candidates, parallel, slots) {
   return { groups, available: population[potential], needed: finish[potential] };
 }
 
-export function planWaves(scenarios, asOf, options = {}) {
+export function waveWindow(scenarios, asOf, options = {}) {
   const { delay, minutes, parallel, slots } = { ...defaults, ...options };
   if (![delay, minutes, parallel, slots].every(Number.isInteger) || delay < 0 || delay > 1440 ||
       minutes < 5 || minutes > 120 || parallel < 1 || parallel > 4 || slots < 1 || slots > MAX_RELEASES) {
@@ -101,17 +101,26 @@ export function planWaves(scenarios, asOf, options = {}) {
   if (!timestamp(iso(start)) || !timestamp(iso(start + MAX_RELEASES * duration))) {
     throw new RangeError("Choose a window within the supported calendar.");
   }
-  const rows = scenarios.map((scenario, index) => {
-    const result = evaluateScenario(scenario, asOf);
-    const row = { scenario, index, status: result.status, reasons: result.reasons,
-      upstreams: [...new Set(result.dependencies.filter(e => e.active).map(e => e.to))] };
-    if (result.status !== "eligible") return row;
-    const limit = cutoff(scenario, result);
-    let lastSlot = Math.min(MAX_RELEASES, Math.floor((limit.time - 1 - start) / duration));
-    // Verify the last admissible close before using the uninterrupted interval.
-    while (lastSlot > 0 && evaluateScenario(scenario, iso(start + lastSlot * duration)).status !== "eligible") lastSlot--;
-    return { ...row, limit, lastSlot: Math.max(0, lastSlot) };
-  });
+  return { delay, minutes, parallel, slots, start, duration };
+}
+
+// A proposed action can change the evidence scope and active dependencies.
+// Both the fixed schedule and the allocation search must check the same facts.
+export function waveEntry(scenario, result, index, { start, duration }) {
+  const row = { scenario, index, status: result.status, reasons: result.reasons,
+    upstreams: [...new Set(result.dependencies.filter(e => e.active).map(e => e.to))] };
+  if (result.status !== "eligible") return row;
+  const limit = cutoff(scenario, result);
+  let lastSlot = Math.min(MAX_RELEASES, Math.floor((limit.time - 1 - start) / duration));
+  // Verify the last admissible close before using the uninterrupted interval.
+  while (lastSlot > 0 && evaluateScenario(scenario, iso(start + lastSlot * duration)).status !== "eligible") lastSlot--;
+  return { ...row, limit, lastSlot: Math.max(0, lastSlot) };
+}
+
+export function planWaves(scenarios, asOf, options = {}) {
+  const window = waveWindow(scenarios, asOf, options);
+  const { start, duration, parallel, slots } = window;
+  const rows = scenarios.map((scenario, index) => waveEntry(scenario, evaluateScenario(scenario, asOf), index, window));
   const candidates = rows.filter(row => row.lastSlot)
     .sort((a, b) => b.limit.time - a.limit.time || b.index - a.index);
   const { groups, available, needed } = pack(candidates, parallel, slots);
@@ -123,9 +132,9 @@ export function planWaves(scenarios, asOf, options = {}) {
     if (row.status !== "eligible") return row;
     if (!row.lastSlot) return { ...row, status: "expires",
       reasons: [row.limit.label + " at " + utc(row.limit.time) + ". Try an earlier or shorter slot."] };
-    const overlap = groups.slice(0, row.lastSlot).flat().find(other => conflict(row, other));
+    const overlap = groups.slice(0, row.lastSlot).flat().find(other => waveConflict(row, other));
     return { ...row, status: "capacity", reasons: [
-      overlap ? conflict(row, overlap) + " with " + overlap.scenario.service + "." : "Parallel review capacity reached.",
+      overlap ? waveConflict(row, overlap) + " with " + overlap.scenario.service + "." : "Parallel review capacity reached.",
       row.lastSlot <= slots ? "Review earlier or refresh inputs before " + utc(row.limit.time) + "." :
         "Allow more slots or adjust the window."
     ] };
@@ -189,7 +198,7 @@ function duration(value) {
   return value === 0 ? "Next minute" : value % 60 ? value + " min" : value === 60 ? "1 hour" : value / 60 + " hours";
 }
 
-export function createWaves(host, openReview) {
+export function createWaves(host, openReview, planWindow) {
   const form = group("lw-form");
   const selects = {};
   for (const [name, [label, values]] of Object.entries(settings)) {
@@ -208,6 +217,7 @@ export function createWaves(host, openReview) {
     selects[name] = control;
   }
 
+  const timing = () => Object.fromEntries(Object.entries(selects).map(([name, select]) => [name, Number(select.value)]));
   const count = element("strong");
   const time = element("p", "", "sub");
   const summary = group("lw-summary", count, time);
@@ -231,6 +241,7 @@ export function createWaves(host, openReview) {
       reset();
       update(now());
     }, "quiet")), form, clock, tip,
+    button("Plan work for this window →", () => planWindow(timing()), "lw-plan"),
     group("lw-export", save, consent,
       element("small", "One event per review. Owners and evidence stay out of the file. No invites are sent."), message));
   host.append(group("lw-layout", scheduleCard, tools), queue,
@@ -301,7 +312,7 @@ export function createWaves(host, openReview) {
     const reviewIndex = host.contains(focused) ? focused.dataset.reviewIndex : undefined;
     const tipFocus = tip.contains(focused);
     message.textContent = "";
-    const options = Object.fromEntries(Object.entries(selects).map(([name, select]) => [name, Number(select.value)]));
+    const options = timing();
     try {
       schedule = planWaves(scenarios, asOf, options);
     } catch (error) {
