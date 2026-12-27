@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Aegis Horizon · Owner review agenda</title>
+  <style>
+* { box-sizing: border-box }
+:root { --ink: #142d3d; --muted: #425e6b; --line: #c9d6d6; --green: #006650; --pale: #e3f2eb; background: #eaf0f0; color: var(--ink) }
+body { margin: 0; font: 16px/1.48 system-ui,sans-serif; font-variant-numeric: tabular-nums; overflow-wrap: anywhere }
+main { max-width: 1100px; margin: 30px auto; background: #fff; padding: 2rem clamp(20px,5vw,66px); border-top: 6px solid var(--ink); box-shadow: 0 10px 42px #172d4010 }
+h1,h2,h3,p,figure,ul,dl,dd { margin: 0 }
+p,small,.fine { color: var(--muted) }
+strong { font-weight: 670 }
+small,time { display: block; font-size: .82rem; font-weight: 450 }
+header,footer,.brand,.flags,h2 { display: flex; align-items: center; gap: .75rem }
+header,footer { justify-content: space-between }
+header { padding-bottom: 1.2rem; border-bottom: 1px solid var(--line) }
+header p { text-align: right; font-weight: 680; color: var(--ink) }
+.brand { font-size: 1.32rem; letter-spacing: -.055em; font-weight: 740; gap: .45rem; line-height: 1.1 }
+.brand svg { width: 40px; flex: none }
+.flags,figcaption,thead,dt,footer,.ref,h2 small { font: 620 .74rem/1.45 ui-monospace,monospace; color: var(--muted); letter-spacing: .055em; text-transform: uppercase }
+.flags,h2,footer { flex-wrap: wrap }
+.flags { margin-top: 1.5rem }
+.flags span:first-child,.ref { background: var(--pale); color: var(--green); padding: 4px 7px }
+.flags span:last-child,h2 small { margin-left: auto }
+.lead { display: grid; grid-template-columns: minmax(0,1.45fr) minmax(270px,1fr); align-items: center; gap: 2rem; padding: 1.8rem 0 2rem }
+h1 { font: 500 clamp(2.4rem,4.2vw,3.45rem)/1.02 Georgia,serif; letter-spacing: -.055em }
+h1 span { display: block; font: 630 1.3em/1 system-ui,sans-serif; color: var(--green); letter-spacing: -.07em }
+.lead p { margin-top: .85rem; max-width: 52ch }
+figure { background: #f0f5f5; padding: 1.1rem 1.25rem; border-left: 3px solid var(--green) }
+figure strong { display: block; margin-top: .4rem; font-size: 1.08rem; line-height: 1.3 }
+.lead figure p { font-size: .82rem; margin-top: .5rem }
+.seats { display: flex; gap: .32rem; margin-top: 1rem }
+.seats div { flex: 1; font-size: .73rem; color: var(--muted); text-align: center }
+.seats i { display: block; margin-bottom: .25rem; background: #d6e2e2; height: 9px; border-radius: 2px }
+.seats i.used { background: #00765d }
+section { border-top: 2px solid var(--ink); padding: 1.05rem 0 1.9rem }
+h2 { font-size: 1.46rem; letter-spacing: -.04em; margin-bottom: .78rem; break-after: avoid }
+h2 em { font: 620 1rem ui-monospace,monospace; color: var(--green) }
+table { width: 100%; border-collapse: collapse; table-layout: fixed }
+th,td { padding: .8rem .6rem; text-align: left; border-bottom: 1px solid var(--line) }
+.comparison th:not(:first-child),.comparison td { text-align: right }
+.comparison th:nth-child(3) { width: 24% }
+.comparison th:nth-child(2) { width: 17% }
+.comparison tr:last-child td,.comparison tbody tr:last-child th { background: var(--pale); color: var(--green) }
+.summary { color: var(--ink); margin: 1rem 0 .35rem; font-weight: 610 }
+.fine { font-size: .86rem }
+article { display: grid; grid-template-columns: 22% 1fr; gap: 1rem; align-items: center; padding-block: .9rem; border-bottom: 1px solid var(--line) }
+h3 { font-size: 1.02rem; letter-spacing: -.025em }
+h3 span { display: block; font-weight: 550; font-size: .96rem }
+article h3 { border-left: 3px solid #00765d; padding-left: .9rem }
+ul { list-style: none; padding: 0 }
+li { display: grid; grid-template-columns: 19% minmax(0,1fr) auto; gap: .8rem; align-items: center; font-size: .94rem }
+.named li { grid-template-columns: minmax(0,1fr) minmax(0,1.15fr) auto }
+li + li { border-top: 1px solid var(--line); margin-top: .54rem; padding-top: .54rem }
+li strong { text-align: right }
+.ref { display: inline-block; margin-right: .45rem; font-size: .8rem; letter-spacing: .04em }
+.good { color: var(--green) }
+.warn { color: #9c440b }
+dl { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 1px; margin: 1.15rem 0 }
+dl div { background: #f0f5f5; padding: .9rem }
+dd { margin-top: .2rem; font-weight: 610; font-size: .93rem }
+.register table { font-size: .87rem }
+.register th:first-child { width: 12% }
+.register.named th:first-child { width: 20% }
+.register th:last-child { width: 27% }
+.register td strong,.register th strong { display: block }
+.register td:nth-child(3) strong { color: var(--green) }
+.register small { font-size: .8rem }
+.register th strong { margin-top: .25rem }
+.register tbody tr:nth-child(even) { background: #f5f8f8 }
+aside { margin-top: 1.5rem; padding: 1.15rem 1.35rem; background: #f1f1fa }
+aside p { margin-top: .4rem; font-size: .92rem }
+footer { border-top: 1px solid var(--line); padding-top: 1.1rem; font-size: .69rem }
+@media screen and (max-width: 830px) {
+  main { margin: 0; padding: 1.25rem 5vw }
+  .brand { font-size: 1.03rem }
+  .brand svg { width: 32px }
+  header p,header time { font-size: .74rem }
+  .flags,h2 { gap: .58rem }
+  .flags,h2 small { font-size: .66rem }
+  .flags span:last-child,h2 small { margin-left: 0 }
+  .lead { grid-template-columns: minmax(0,1fr); gap: 1.2rem; padding-block: 1.25rem }
+  .lead p { font-size: .92rem }
+  h2 { font-size: 1.24rem }
+  table,tbody { display: block }
+  thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  th,td { padding: 0; border: 0; text-align: left }
+  tbody tr { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .7rem; padding: .88rem; border-bottom: 1px solid var(--line) }
+  .comparison tr:last-child { background: var(--pale) }
+  .comparison td { text-align: left }
+  td[data-label]::before { content: attr(data-label); display: block; font-size: .73rem; color: var(--muted) }
+  .register th:first-child,.register.named th:first-child,.next { width: auto; grid-column: 1/-1 }
+  .register td:nth-child(4) { grid-column: 1/-1 }
+  .register td:nth-child(4) small { display: inline; margin-left: .35rem }
+  dl { grid-template-columns: minmax(0,1fr) }
+  dl div { padding: .68rem .85rem }
+  article { grid-template-columns: minmax(0,1fr); gap: .7rem }
+  h3 span { display: inline; margin-left: .7rem }
+  li,.named li { grid-template-columns: minmax(0,1fr) auto; gap: .65rem }
+  li div:first-child { grid-column: 1/-1 }
+}
+@page { size: A4; margin: 15mm }
+@media print {
+  :root { background: white; print-color-adjust: exact; -webkit-print-color-adjust: exact; font-size: 12px }
+  main { width: 100%; margin: 0; padding: 1rem 0 0; box-shadow: none }
+  .lead { grid-template-columns: minmax(0,1.4fr) minmax(215px,1fr); padding-block: 1.5rem; gap: 1rem }
+  h1 { font-size: 3rem }
+  figure { padding: .8rem 1rem }
+  .seats i { height: 6px }
+  article { padding-block: .74rem }
+  th,td { padding: .75rem .42rem }
+  .register { break-before: page }
+  tr,article,aside,footer,.lead { break-inside: avoid }
+  thead { display: table-header-group }
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand">
+      <svg aria-hidden="true" viewBox="0 0 128 128" fill="none" stroke-linecap="round" stroke-width="8">
+        <path d="M64 15 103 29v29c0 25-15 46-39 56-24-10-39-31-39-56V29l39-14Z" stroke="#00735c"/>
+        <path d="M38 51h34a13 13 0 1 1 0 26H55M90 50h-8M73 79h19M41 79h7" stroke="#142d3d"/>
+      </svg>Aegis Horizon
+    </div>
+    <p>Owner review agenda <time datetime="2026-12-26T00:00:00.000Z">2026-12-26 00:00 UTC</time></p>
+  </header>
+  <div class="flags"><span>Synthetic exercise</span><span>Unsigned · Advisory only</span><span>Names omitted</span></div>
+  <div class="lead">
+    <div>
+      <h1><span>5 of 6</span> reviews fit</h1>
+      <p>Maximize reviews within 12 engineer-days. Keep every active release within its limit. Portfolio ceiling of 180,000 modeled failures.</p>
+    </div>
+    <figure>
+    <figcaption>Review window · UTC</figcaption>
+    <strong>2026-12-26<br>00:15 – 01:45</strong>
+    <div class="seats" aria-hidden="true"><div><i class="used"></i><i class="used"></i><b>1</b></div><div><i class="used"></i><i class="used"></i><b>2</b></div><div><i class="used"></i><i></i><b>3</b></div></div>
+    <p>3 slots of 30 minutes · Up to 2 at once</p>
+  </figure>
+  </div>
+  <section><h2><em>01</em> Funding decision</h2>
+    <table class="comparison"><thead><tr>
+      <th scope="col">Plan</th><th scope="col">Engineer-days</th><th scope="col">Modeled failures</th>
+      <th scope="col">Within limit</th><th scope="col">Eligible</th><th scope="col">Scheduled</th>
+    </tr></thead><tbody><tr>
+    <th scope="row">Working</th>
+    <td data-label="Engineer-days">8</td>
+    <td data-label="Modeled failures">180,000</td>
+    <td data-label="Within limit">6 / 6</td>
+    <td data-label="Eligible">3</td>
+    <td data-label="Scheduled"><strong>3</strong></td>
+  </tr><tr>
+    <th scope="row">Candidate</th>
+    <td data-label="Engineer-days">12</td>
+    <td data-label="Modeled failures">70,000</td>
+    <td data-label="Within limit">6 / 6</td>
+    <td data-label="Eligible">5</td>
+    <td data-label="Scheduled"><strong>5</strong></td>
+  </tr></tbody></table>
+    <p class="summary">The candidate would schedule 2 more reviews using 4 more engineer-days. Modeled failures would fall by 110,000.</p>
+    <p class="fine">Totals add upper estimates for separate fault scenarios. Eligibility uses the evaluation time. Scheduled reviews must still qualify when their slot closes.</p>
+  </section>
+  <section class="agenda">
+    <h2><em>02</em> Candidate agenda <small>All times UTC</small></h2>
+    <p>The shortest gap between a slot closing and a required check is <strong>21h 15m</strong>.</p>
+    <article>
+      <h3>Slot 1<span>00:15 – 00:45</span><small>2026-12-26</small></h3>
+      <ul><li>
+        <div><span class="ref">R01</span></div>
+        <div>2026-12-26 23:00<small>Exposure evidence expires</small></div>
+        <strong class="good">22h 15m<small>to spare</small></strong>
+      </li><li>
+        <div><span class="ref">R03</span></div>
+        <div>2026-12-26 23:00<small>Exposure evidence expires</small></div>
+        <strong class="good">22h 15m<small>to spare</small></strong>
+      </li></ul>
+    </article><article>
+      <h3>Slot 2<span>00:45 – 01:15</span><small>2026-12-26</small></h3>
+      <ul><li>
+        <div><span class="ref">R02</span></div>
+        <div>2026-12-26 23:00<small>Exposure evidence expires</small></div>
+        <strong class="good">21h 45m<small>to spare</small></strong>
+      </li><li>
+        <div><span class="ref">R04</span></div>
+        <div>2026-12-26 23:00<small>Exposure evidence expires</small></div>
+        <strong class="good">21h 45m<small>to spare</small></strong>
+      </li></ul>
+    </article><article>
+      <h3>Slot 3<span>01:15 – 01:45</span><small>2026-12-26</small></h3>
+      <ul><li>
+        <div><span class="ref">R05</span></div>
+        <div>2026-12-26 23:00<small>Exposure evidence expires</small></div>
+        <strong class="good">21h 15m<small>to spare</small></strong>
+      </li></ul>
+    </article>
+  </section>
+  <section class="register">
+    <h2><em>03</em> Owner actions <small>1 release outside the window</small></h2>
+    <p>Release numbers follow the original portfolio order. Failure counts and next steps refer to the candidate. Review all holds before making a decision.</p>
+    <dl>
+      <div><dt>Work changed</dt><dd>R01, R05</dd></div>
+      <div><dt>Review added</dt><dd>R01, R05</dd></div>
+      <div><dt>Review removed</dt><dd>None</dd></div>
+    </dl>
+    <table><thead><tr><th scope="col">Release</th><th scope="col">Working</th><th scope="col">Candidate</th>
+      <th scope="col">Failures / limit</th><th scope="col">Status and next step</th>
+    </tr></thead><tbody><tr>
+      <th scope="row"><span class="ref">R01</span></th>
+      <td data-label="Working">Faster recovery · 2d</td>
+      <td data-label="Candidate"><strong>Isolate cohort · 4d</strong></td>
+      <td data-label="Failures / limit" class="">15,000<small>of 45,000</small></td>
+      <td class="next"><strong class="good">Slot 1</strong>Confirm evidence and stop conditions.</td>
+    </tr><tr>
+      <th scope="row"><span class="ref">R02</span></th>
+      <td data-label="Working">Keep current</td>
+      <td data-label="Candidate">Keep current</td>
+      <td data-label="Failures / limit" class="">18,000<small>of 24,000</small></td>
+      <td class="next"><strong class="good">Slot 2</strong>Confirm evidence and stop conditions.</td>
+    </tr><tr>
+      <th scope="row"><span class="ref">R03</span></th>
+      <td data-label="Working">Isolate cohort · 4d</td>
+      <td data-label="Candidate">Isolate cohort · 4d</td>
+      <td data-label="Failures / limit" class="">12,000<small>of 18,000</small></td>
+      <td class="next"><strong class="good">Slot 1</strong>Confirm evidence and stop conditions.</td>
+    </tr><tr>
+      <th scope="row"><span class="ref">R04</span></th>
+      <td data-label="Working">Keep current</td>
+      <td data-label="Candidate">Keep current</td>
+      <td data-label="Failures / limit" class="">4,000<small>of 8,000</small></td>
+      <td class="next"><strong class="good">Slot 2</strong>Confirm evidence and stop conditions.</td>
+    </tr><tr>
+      <th scope="row"><span class="ref">R05</span></th>
+      <td data-label="Working">Faster recovery · 2d</td>
+      <td data-label="Candidate"><strong>Isolate cohort · 4d</strong></td>
+      <td data-label="Failures / limit" class="">15,000<small>of 320,000</small></td>
+      <td class="next"><strong class="good">Slot 3</strong>Confirm evidence and stop conditions.</td>
+    </tr><tr>
+      <th scope="row"><span class="ref">R06</span></th>
+      <td data-label="Working">Keep current</td>
+      <td data-label="Candidate">Keep current</td>
+      <td data-label="Failures / limit" class="">6,000<small>of 9,000</small></td>
+      <td class="next"><strong class="warn">On hold</strong>Verify exposure and recovery.</td>
+    </tr></tbody></table>
+    <aside><h3>Before the meeting</h3>
+      <p>Confirm owner availability, dependencies and evidence for the actual release. Allow time to finish the proposed work. Engineer-days measure effort and do not set a completion date.</p>
+      <p>Recalculate if a slot moves or evidence changes. Aegis has sent no invitations and authorized no deployment.</p>
+    </aside>
+  </section>
+  <footer><span>Aegis Horizon · Model 3.0.0</span><span>Tentative schedule · Owner decision required</span></footer>
+</main>
+</body>
+</html>

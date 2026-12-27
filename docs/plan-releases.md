@@ -64,7 +64,7 @@ node tools/plan-releases.mjs examples/stress-session.json \
 
 This example uses the same synthetic plan as the [decision report](../examples/decision-report.html). Plan B uses twelve engineer-days, with 70,000 baseline and 92,400 stressed failures. The command exits 0. Drop `--plan-b` to evaluate the original eight-day budget under identical targets.
 
-Use `--saved-stress` with a version 3 session to reuse the saved point and targets. Each explicit goal flag overrides its saved value. To choose a different stress point, replace `--saved-stress` with one or both basis point flags. The ordinary command without stress options retains its existing unstressed behavior even for a version 3 session. The browser checks eligibility at the time of loading, so historical exercises should be replayed with the CLI at their original time. No historical override is available for operational inputs.
+Use `--saved-stress` with a version 3 or 4 session containing a stress test to reuse the saved point and targets. Each explicit goal flag overrides its saved value. To choose a different stress point, replace `--saved-stress` with one or both basis point flags. The ordinary command without stress options retains its existing unstressed behavior even when the session includes a stress test. The browser checks eligibility at the time of loading, so historical exercises should be replayed with the CLI at their original time. No historical override is available for operational inputs.
 
 ## Use an operational portfolio or planning session
 

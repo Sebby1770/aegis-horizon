@@ -2,6 +2,8 @@ import { readFile, writeFile } from "node:fs/promises";
 import { createFleet, planFleet } from "../src/fleet-model.js";
 import { buildFrontier, scorePlan, solveTargets } from "../src/frontier.js";
 import { sessionFile } from "../src/strategy.js";
+import { reviewDecision, reviewDefaults } from "../src/review-window.js";
+import { reviewAgenda } from "../src/review-agenda.js";
 import { portfolioReport } from "../src/portfolio-report.js";
 
 // Only the built-in synthetic exercise can be published by this tool.
@@ -16,7 +18,13 @@ const selected = solveTargets(buildFrontier(cases, at, settings.locked, stress),
 if (!selected) throw new Error("The six-release exercise no longer has a matching plan.");
 const b = { days: selected.days, objective: "custom", locked: [], actions: selected.actions };
 const session = sessionFile(a, settings, b, stress, goals);
+const window = { ...reviewDefaults(12), maxFailures: a.totals.after };
+const review = reviewDecision(a, settings, window);
+if (!review.candidate) throw new Error("The sample no longer has a review agenda.");
+const reviewSession = sessionFile(a, settings, review.config, null, null, window);
 const files = [
+  ["review-session.json", JSON.stringify(reviewSession, null, 2) + "\n"],
+  ["review-agenda.html", reviewAgenda(a, review.candidate, review.options)],
   ["stress-session.json", JSON.stringify(session, null, 2) + "\n"],
   ["decision-report.html", portfolioReport(a, settings, b, false, stress)]
 ];

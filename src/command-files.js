@@ -24,7 +24,9 @@ export async function previewFiles(files, asOf) {
           "Saved " + when(session.saved) + " · " + session.settings.days + " days · " +
           session.settings.locked.length + " locked. " + (session.stress ?
           "Saved test · +" + num(session.stress.traffic / 100) + "% traffic · +" + num(session.stress.recovery / 100) +
-          "% recovery time. " : "") + "Rechecked now. Restore all releases together to preserve locks.",
+          "% recovery time. " : "") + (session.review ?
+          "Review planner · " + session.review.days + " days · " + session.review.slots + " slots. " : "") +
+          "Rechecked now. Restore all releases together to preserve locks.",
           entries: session.scenarios.map(scenario => ({ scenario, source: file.name })) };
       }
       if (data?.body?.schema) throw new Error("Verify this signed record in Release review → Portfolio first.");
@@ -225,9 +227,10 @@ export function bindCommandFiles({ getPlan, load, getSettings }) {
   $("saveProposed").onclick = () => save(plan =>
     download("aegis-proposed-portfolio.json", fleetFile(plan.rows.map(row => row.proposed))));
   $("saveSession").onclick = () => save(plan => {
-    const { settings, comparison, stress, goals } = getSettings();
+    const { settings, comparison, stress, goals, review } = getSettings();
+    if (review === false) throw new Error("Correct the review planner inputs before saving a session.");
     if (stress && !goals) throw new Error("Correct the stress targets in Compare plans before saving a session.");
-    download("aegis-planning.json", sessionFile(plan, settings, comparison, stress, goals));
+    download("aegis-planning.json", sessionFile(plan, settings, comparison, stress, goals, review));
   });
   $("saveCsv").onclick = () => save(saveCsv);
 }

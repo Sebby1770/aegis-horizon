@@ -8,6 +8,8 @@ import { renderOverview, renderStats } from "./decision-map.js";
 import { createPlanner, renderBrief } from "./command-plan.js";
 
 import { createComparison } from "./strategy.js";
+import { createReviewPlanner, reviewOutlook } from "./review-planner.js";
+import { reviewDefaults } from "./review-window.js";
 import { createWaves } from "./launch-waves.js";
 import { createEvidenceDesk } from "./evidence-desk.js";
 import { createIncidentRoom } from "./incident-room.js";
@@ -22,7 +24,7 @@ import { createCouncil, renderPrompt } from "./council.js";
 
 const titles = { overview: "Release command", allocation: "Allocation", compare: "Compare plans",
   reserve: "Stress planner", stages: "Rollout stages", sweep: "Stress sweep", canary: "Canary monitor",
-  evidence: "Evidence desk", waves: "Launch windows", stress: "Stress test", replay: "Rollout replay", incident: "Incident room" };
+  reviews: "Review planner", evidence: "Evidence desk", waves: "Launch windows", stress: "Stress test", replay: "Rollout replay", incident: "Incident room" };
 const tabs = Object.keys(titles);
 const defaults = () => ({ days: 8, objective: "limits", locked: [] });
 let settings = defaults();
@@ -48,8 +50,20 @@ const comparison = createComparison($("compare"), update => {
   proposed = true;
   updatePlan(update);
   notify("Plan B is now the working proposal. Your previous plan is available in B.");
+}, () => reviews.preferences());
+const reviews = createReviewPlanner($("reviews"), config => {
+  const stress = comparison.stress(), goals = comparison.goals();
+  if (stress && !goals) {
+    notify("Correct the stress targets in Compare plans before previewing the schedule.");
+    return;
+  }
+  comparison.reset(config, stress, goals);
+  location.hash = "compare";
+}, openReview, enabled => { $("presentMeeting").disabled = !enabled; });
+const waves = createWaves($("waves"), openReview, timing => {
+  reviews.reset({ ...(reviews.preferences() || reviewDefaults(settings.days)), ...timing });
+  location.hash = "reviews";
 });
-const waves = createWaves($("waves"), openReview);
 const evidence = createEvidenceDesk($("evidence"), openReview);
 const incident = createIncidentRoom($("incident"));
 const council = createCouncil($("meeting"));
@@ -127,6 +141,8 @@ function select(index, focus = false) {
 
 function render() {
   $("pageTitle").textContent = titles[active];
+  $("presentPortfolio").hidden = active === "reviews";
+  $("presentMeeting").disabled = false;
   $("activeStrategy").textContent = strategyNames[settings.objective];
   $("activeCapacity").textContent = plan.daysUsed + " / " + settings.days + " days · " + settings.locked.length + " locked";
   $("sourceBadge").textContent = releases[0].synthetic ? "Synthetic exercise" : "Imported data";
@@ -145,10 +161,12 @@ function render() {
     renderOverview(plan, selected, proposed, filters, controls);
     renderPrompt(plan, settings);
     outlook.render(plan, selected, proposed, controls.chart);
+    reviewOutlook($("rpOutlook"), plan, reviews.preferences() || reviewDefaults(settings.days));
   }
   if (active === "allocation") planner.render(plan, settings);
   if (active === "compare") comparison.render(plan, settings);
   if (active === "reserve") reserve.render(plan, settings);
+  if (active === "reviews") reviews.render(plan, settings);
   if (active === "stages") stages.render(...showRelease());
   portfolioViews[active]?.render(plan, proposed);
   if (active === "canary") canary.render(...showRelease());
@@ -156,6 +174,22 @@ function render() {
   if (active === "replay") replay.render(...showRelease());
   if ($("council").open) renderBrief(plan, settings);
 }
+
+function revealView() {
+  const nav = document.querySelector(".room-nav");
+  const link = nav.querySelector("a[aria-current]");
+  if (!link || nav.scrollWidth <= nav.clientWidth) return;
+  nav.scrollLeft = link.getBoundingClientRect().left - nav.getBoundingClientRect().left +
+    nav.scrollLeft - 4;
+}
+window.addEventListener("resize", revealView);
+const rail = document.querySelector(".room-nav");
+function showOverflow() {
+  rail.classList.toggle("more-left", rail.scrollLeft > 4);
+  rail.classList.toggle("more-right", rail.scrollWidth - rail.clientWidth - rail.scrollLeft > 4);
+}
+rail.addEventListener("scroll", showOverflow, { passive: true });
+window.addEventListener("resize", showOverflow);
 
 function navigate() {
   const hash = location.hash.slice(1);
@@ -165,13 +199,18 @@ function navigate() {
     location.replace("./studio.html" + location.search + location.hash);
     return;
   }
-  if (active && active !== hash) notify();
+  if (active && active !== hash) {
+    notify();
+    if (active === "reviews") reviews.clearConsent();
+  }
   active = tabs.includes(hash) ? hash : "overview";
   for (const name of tabs) $(name).hidden = name !== active;
   for (const el of document.querySelectorAll(".room-nav a")) {
     if (el.hash === "#" + active) el.setAttribute("aria-current", "page");
     else el.removeAttribute("aria-current");
   }
+  revealView();
+  showOverflow();
   pausePlayback();
   plan = planFleet(releases, now(), settings);
   render();
@@ -183,6 +222,7 @@ function load(scenarios, session) {
   settings = session?.settings ?? defaults();
   controls.chart = "map";
   reserve.reset();
+  reviews.reset(session?.review);
   outlook.reset();
   stages.reset();
   comparison.reset(session?.comparison, session?.stress, session?.goals);
@@ -212,8 +252,10 @@ function refresh() {
       a.evidence.some((e, j) => e.status !== b.evidence[j]?.status);
   }));
   plan = next;
-  if (changed || active === "evidence" || active === "waves" || active === "canary") render();
+  if (changed || (active === "reviews" && Math.ceil(current / 60000) !== Math.ceil(last / 60000)) ||
+      active === "evidence" || active === "waves" || active === "canary") render();
   else if (active === "compare") comparison.recheck(next);
+  else if (active === "overview") reviewOutlook($("rpOutlook"), plan, reviews.preferences() || reviewDefaults(settings.days));
 }
 picker.onchange = () => select(+picker.value);
 $("showBase").onclick = () => setView(false);
@@ -226,6 +268,11 @@ $("filterStatus").onchange = e => { filters.status = e.target.value; render(); }
 $("presentMeeting").onclick = () => {
   pausePlayback();
   refresh();
+  if (active === "reviews") {
+    const result = reviews.result();
+    if (result?.candidate) council.open(result.working, settings, () => {}, result);
+    return;
+  }
   council.open(plan, settings, () => { proposed = true; render(); });
 };
 $("presentPortfolio").onclick = () => {
@@ -244,7 +291,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) pause
 picker.replaceChildren(...releases.map((row, i) => new Option(row.service + " · " + row.build + " · " + row.environment, i)));
 navigate();
 bindCommandFiles({ getPlan: () => { refresh(); return plan; }, load,
-  getSettings: () => ({ settings, comparison: comparison.settings(settings), stress: comparison.stress(), goals: comparison.goals() }) });
+  getSettings: () => ({ settings, comparison: comparison.settings(settings), stress: comparison.stress(), goals: comparison.goals(), review: reviews.preferences() }) });
 $("saveReport").onclick = () => {
   const consent = $("includeReportNames");
   const include = Boolean(consent?.checked);
@@ -309,6 +356,7 @@ $("quickFind").onclick = () => {
   finder.showModal();
   jump.focus();
 };
+$("mobileFind").onclick = () => $("quickFind").click();
 jump.oninput = searchWorkspace;
 finder.onkeydown = event => {
   if (event.target === jump && event.key === "Enter") {

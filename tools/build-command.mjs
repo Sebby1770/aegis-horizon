@@ -10,7 +10,8 @@ const output = "examples/command-center.html";
 const modules = new Map();
 for (const name of ["command", "command-plan", "decision-map", "fleet-model", "review-view", "release-model",
   "assurance-lab", "rollout-replay", "portfolio-ops", "strategy", "evidence-desk", "incident-room",
-  "launch-waves", "council", "frontier", "stress-sweep", "canary", "rollout-stages", "reserve", "portfolio-report", "outlook"]) {
+  "launch-waves", "council", "frontier", "stress-sweep", "canary", "rollout-stages", "reserve", "portfolio-report", "outlook",
+  "review-planner", "review-agenda", "window-search", "review-window"]) {
   modules.set(name, await read("src/" + name + ".js"));
 }
 modules.set("portfolio-editor", "export function createEditor() {}");

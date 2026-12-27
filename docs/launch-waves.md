@@ -11,6 +11,8 @@ Open **Launch windows** in [Release command](../index.html#waves). Use **Current
 
 The portable exercise supports the same scheduling and calendar controls. Loading a portfolio or resetting the exercise restores the default timing and the private export setting.
 
+Choose **Plan work for this window** to test alternative allocations against the same timing in [Review planner](window-search.md). It starts from the working proposal, even if the fixed window is displaying Current.
+
 ## How the schedule is chosen
 
 The starting time rounds up to a UTC minute and adds the selected delay. Controls support up to 12 consecutive slots and four parallel owner reviews. A slot represents time set aside for an owner review. Its duration is independent of recovery time or engineering effort. The relative window advances with the evaluation clock, so confirm the UTC times before saving a calendar.

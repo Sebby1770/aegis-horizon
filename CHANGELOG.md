@@ -1,5 +1,12 @@
 # Changelog
 
+## [8.0.0] — 2026-12-27
+
+- Plan engineering work and tentative owner reviews together. Compare review counts across budgets and slot limits while enforcing evidence cutoffs, conflicts and an optional portfolio failure ceiling.
+- Test the last viable start with the selected actions, then replan one minute later. Inspect every change or send the candidate to Compare plans.
+- Download a printable, script-free agenda and private calendar events with identifiers omitted by default. The portable exercise also supports these exports.
+- Save review constraints in version 4 planning sessions, reload them against the current clock and reproduce the decision with the read-only review CLI. Existing planning sessions and signed release records remain compatible.
+
 ## [7.0.0] — 2026-12-26
 
 - Test the working proposal against traffic growth and slower recovery. Trace the first numerical breach and send that stress point into the exact allocation search.

@@ -1,6 +1,7 @@
 import { buildFrontier, scorePlan, solveTargets, capacitySteps } from "./frontier.js";
 import { MAX_DAYS, objectives, planFleet, presetAllocations, releaseChoices, strategyNames, validateFleet } from "./fleet-model.js";
 import { MODEL_VERSION, timestamp } from "./release-model.js";
+import { validateReview, schedulePlan } from "./review-window.js";
 import { element, button, num, table } from "./review-view.js";
 
 const fields = (obj, keys) => obj && typeof obj === "object" && !Array.isArray(obj) &&
@@ -18,16 +19,19 @@ function checkSettings(item, count) {
   }
 }
 
-function formatVersion(a, b, stress) {
+function formatVersion(a, b, stress, review) {
+  if (review) return 4;
   if (stress) return 3;
   return a?.objective === "custom" || b?.objective === "custom" ? 2 : 1;
 }
 
 export function readSession(data, asOf) {
   const keys = ["kind", "version", "model", "saved", "scenarios", "settings", "comparison"];
-  if (data?.version === 3) keys.push("stress", "goals");
+  const hasStress = data?.version === 3 || (data?.version === 4 && Object.hasOwn(data, "stress"));
+  if (data?.version === 4) keys.push("review");
+  if (hasStress) keys.push("stress", "goals");
   if (!fields(data, keys) ||
-      data.kind !== "aegis-planning" || data.version !== formatVersion(data.settings, data.comparison, data.stress) ||
+      data.kind !== "aegis-planning" || data.version !== formatVersion(data.settings, data.comparison, data.stress, data.review) ||
       data.model !== MODEL_VERSION ||
       !timestamp(data.saved) || new TextEncoder().encode(JSON.stringify(data, null, 2)).length > 2_000_000) {
     throw new Error("Expected a complete Aegis planning session of at most 2 MB.");
@@ -38,7 +42,8 @@ export function readSession(data, asOf) {
   for (const config of [data.settings, data.comparison]) {
     if (config.objective === "custom") planFleet(data.scenarios, asOf, config);
   }
-  if (data.version === 3) {
+  if (data.version === 4) validateReview(data.review);
+  if (hasStress) {
     if (!fields(data.stress, ["traffic", "recovery"])) throw new Error("Expected traffic and recovery increases.");
     if (!fields(data.goals, ["eligible", "within", "impact"]) ||
         Object.values(data.goals).some(n => !Number.isSafeInteger(n) || n < 0) ||
@@ -51,11 +56,12 @@ export function readSession(data, asOf) {
   return structuredClone(data);
 }
 
-export function sessionFile(plan, settings, comparison, stress = null, goals = null) {
+export function sessionFile(plan, settings, comparison, stress = null, goals = null, review = null) {
   const saved = plan.rows[0].result.asOf;
   return readSession({
-    kind: "aegis-planning", version: formatVersion(settings, comparison, stress), model: MODEL_VERSION, saved,
-    scenarios: plan.rows.map(row => row.scenario), settings, comparison, ...(stress ? { stress, goals } : {})
+    kind: "aegis-planning", version: formatVersion(settings, comparison, stress, review), model: MODEL_VERSION, saved,
+    scenarios: plan.rows.map(row => row.scenario), settings, comparison,
+    ...(stress ? { stress, goals } : {}), ...(review ? { review } : {})
   }, saved);
 }
 
@@ -112,9 +118,10 @@ function summary(plan, settings, id, name) {
   return card;
 }
 
-export function createComparison(host, adopt) {
+export function createComparison(host, adopt, getReview = () => null) {
   let comparison, base, active, curves, space, shock, targets;
   const stressRow = box("paired-shock");
+  const reviewRow = box("paired-review");
   const objective = element("select");
   objective.id = "compareObjective";
   for (const [id, label] of Object.entries(objectives)) objective.append(new Option(label, id));
@@ -162,7 +169,7 @@ export function createComparison(host, adopt) {
     box("goal-fields", field("Minimum eligible", eligible), field("Minimum within limit", within),
       field("Maximum modeled failures", impact)), target, steps);
   const adjustments = box("compare-toolbar", field("Plan B objective", objective), field("Budget in days", days), resets, swaps);
-  host.replaceChildren(cards, stressRow, box("surface comparison-tools", adjustments, trade, locks),
+  host.replaceChildren(cards, reviewRow, stressRow, box("surface comparison-tools", adjustments, trade, locks),
     finder, box("surface block", element("h2", "What changes by release"), candidates));
   const caveat = element("p", "In the exercise, isolation replays synthetic exposure evidence without renewing it. Imported operational releases need their own scoped proof.", "sub");
   trade.after(caveat);
@@ -229,11 +236,31 @@ export function createComparison(host, adopt) {
       element("strong", result.days + (result.days === 1 ? " engineer-day" : " engineer-days") + " · " + strategyNames[asSettings(result).objective]),
       element("span", result.eligible + " eligible · " + result.within + " within limit · " + num(result.impact) + " failures"), element("small", gain)), set);
   }
+  function reviewCounts(other) {
+    const options = getReview();
+    reviewRow.hidden = !options;
+    if (!options) return;
+    const link = element("a", "Review planner →", "button");
+    link.href = "#reviews";
+    try {
+      const metric = (label, plan) => {
+        const { schedule, issues } = schedulePlan(plan, options);
+        return box("node-text", element("strong", label + " · " + schedule.scheduled + " scheduled"),
+          element("small", issues.length ? issues.join(" · ") : "Within constraints"));
+      };
+      reviewRow.replaceChildren(box("node-text", element("strong", "Owner reviews · Before stress"),
+        element("small", options.slots + " × " + options.minutes + " min · " + options.parallel + " in parallel")),
+        metric("A", base), metric("B", other), link);
+    } catch (error) {
+      reviewRow.replaceChildren(element("small", error.message), link);
+    }
+  }
   function display(updateLocks = true) {
     const scenarios = base.rows.map(row => row.scenario);
     caveat.hidden = !scenarios[0].synthetic;
     const at = base.rows[0].result.asOf;
     const other = planFleet(scenarios, at, comparison);
+    reviewCounts(other);
     custom.hidden = comparison.objective !== "custom";
     objective.value = comparison.objective;
     days.min = custom.hidden ? 0 : other.daysUsed;
@@ -307,7 +334,10 @@ export function createComparison(host, adopt) {
   for (const input of [eligible, within, impact]) input.oninput = search;
   return {
     stress() { return shock && { ...shock }; },
-    recheck(plan) { base = plan; },
+    recheck(plan) {
+      base = plan;
+      if (getReview()) reviewCounts(planFleet(base.rows.map(row => row.scenario), base.rows[0].result.asOf, comparison));
+    },
     goals() { return shock && targets ? { ...targets } : null; },
     reset(value, test = null, goals = null) {
       shock = test;
