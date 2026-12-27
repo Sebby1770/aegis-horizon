@@ -1,3 +1,4 @@
+import { openStudioStore } from "./studio-store.js";
 import { evidenceLedger, normalizeReview } from "./studio-evidence.js";
 import { createStudioPlanner } from "./studio-planner.js";
 import { controlWeights, horizonProfiles, lenses, missions } from "./data.js";
@@ -1153,15 +1154,7 @@ function updateControlsFromState() {
   setPressed([...document.querySelectorAll("[data-horizon]")], state.horizon, "horizon");
 }
 
-function readLocalJson(key) {
-  const raw = window.localStorage.getItem(key);
-  if (raw == null) return null;
-  try {
-    return JSON.parse(raw);
-  } catch {
-    return null;
-  }
-}
+let studioStore;
 
 function initialWorkspace() {
   const current = initialProfile;
@@ -1169,29 +1162,59 @@ function initialWorkspace() {
   return { version: 1, profiles, current, activeProfile: DEFAULT_PROFILE_NAME, snapshots: [] };
 }
 
-function readLocalWorkspace() {
-  const data = readLocalJson(portfolioStorageKey);
-  const restored = readPortfolio(data, catalogs());
-  const workspace = restored ?? readPortfolio(readLocalJson(legacyProfileKey), catalogs()) ?? initialWorkspace();
-  if (!restored || !Array.isArray(data.snapshots)) {
-    workspace.snapshots = sanitizeSnapshotList(readLocalJson(snapshotsStorageKey), catalogs());
+// Keep legacy data intact until the first successful transaction. Only retire
+// the exact values read for that transaction, in case an older tab saved again.
+function legacyWorkspace() {
+  const source = new Map();
+  function read(key) {
+    const raw = localStorage.getItem(key);
+    if (raw === null) return null;
+    try {
+      const data = JSON.parse(raw);
+      source.set(key, raw);
+      return data;
+    } catch {
+      return null;
+    }
   }
-  return workspace;
+  const data = read(portfolioStorageKey);
+  const restored = readPortfolio(data, catalogs());
+  const prior = restored ?? readPortfolio(read(legacyProfileKey), catalogs());
+  const workspace = prior ?? initialWorkspace();
+  if (!restored || !Array.isArray(data.snapshots)) {
+    workspace.snapshots = sanitizeSnapshotList(read(snapshotsStorageKey), catalogs());
+  }
+  return {
+    workspace,
+    unsaved: !prior && !workspace.snapshots.length,
+    retire() {
+      for (const [key, raw] of source) {
+        if (localStorage.getItem(key) === raw) localStorage.removeItem(key);
+      }
+    }
+  };
 }
 
-// Write the complete workspace in one storage operation. The visible lists change
-// only after storage accepts the record, including when an import exceeds quota.
+function storedWorkspace(data) {
+  if (data === undefined) return legacyWorkspace();
+  const workspace = readPortfolio(data, catalogs());
+  if (!workspace) throw new Error("Unrecognized studio workspace");
+  return { workspace, unsaved: false };
+}
+
 async function commitWorkspace(edit) {
-  const write = () => {
-    const next = edit(readLocalWorkspace());
-    window.localStorage.setItem(portfolioStorageKey, JSON.stringify(next));
+  let input;
+  try {
+    if (!studioStore) throw new Error("Studio storage unavailable");
+    const next = await studioStore.update(data => {
+      input = storedWorkspace(data);
+      return edit(input.workspace, input.unsaved);
+    });
     portfolio = next.profiles;
     snapshots = next.snapshots;
+    // A blocked legacy cleanup cannot invalidate the committed workspace.
+    try { input.retire?.(); } catch { /* Older browser data remains on disk. */ }
     return next;
-  };
-  try {
-    // Coordinate read/modify/write operations across open twins on this origin.
-    return navigator.locks ? await navigator.locks.request(portfolioStorageKey, write) : write();
   } catch {
     markProfileState("Could not save locally");
     return null;
@@ -1293,21 +1316,34 @@ async function deleteNamedProfile(name) {
   renderProfileList();
 }
 
-function loadPortfolioFromStorage() {
+async function refreshSavedLists() {
+  if (!studioStore) return;
+  try {
+    const { workspace } = storedWorkspace(await studioStore.read());
+    // Preserve this tab's in-progress controls when another tab saves.
+    portfolio = workspace.profiles;
+    snapshots = workspace.snapshots;
+    renderProfileList();
+    renderSnapshotList();
+    if (!els.compareModal.hidden) {
+      fillCompareSelects();
+      renderCompareResults();
+    }
+  } catch {
+    markProfileState("Could not refresh saved profiles");
+  }
+}
+
+async function loadPortfolioFromStorage() {
   let workspace;
   try {
-    workspace = readLocalWorkspace();
-    // Older releases saved snapshots separately. Keep both legacy records
-    // until the combined record is safely on disk.
-    const storage = window.localStorage;
-    if (storage.getItem(legacyProfileKey) !== null || storage.getItem(snapshotsStorageKey) !== null) {
-      storage.setItem(portfolioStorageKey, JSON.stringify(workspace));
-      storage.removeItem(legacyProfileKey);
-      storage.removeItem(snapshotsStorageKey);
-    }
+    studioStore = await openStudioStore(refreshSavedLists);
+    workspace = storedWorkspace(await studioStore.read()).workspace;
     markProfileState("Ready");
   } catch {
-    workspace ??= initialWorkspace();
+    // Never start a competing writable copy when the database is unavailable.
+    studioStore = null;
+    try { workspace = legacyWorkspace().workspace; } catch { workspace = initialWorkspace(); }
     markProfileState("Session only");
   }
   portfolio = workspace.profiles;
@@ -1353,9 +1389,8 @@ async function importPortfolioFile(file) {
   }
 
   let skipped;
-  const workspace = await commitWorkspace(local => {
-    if (window.localStorage.getItem(portfolioStorageKey) === null &&
-        window.localStorage.getItem(legacyProfileKey) === null && !local.snapshots.length) {
+  const workspace = await commitWorkspace((local, unsaved) => {
+    if (unsaved) {
       // The default sample on a first visit has never been saved by the user.
       local.profiles = Object.create(null);
     }
@@ -1403,6 +1438,7 @@ async function captureSnapshot() {
     snapshots: [snap, ...local.snapshots].slice(0, MAX_SNAPSHOTS)
   }))) return;
   renderSnapshotList();
+  if (els.profileState.textContent === "Could not save locally") markProfileState("Snapshot saved");
   els.snapshotNameInput.value = "";
 }
 
@@ -2422,17 +2458,11 @@ function bindEvents() {
     els.importPortfolioInput.value = "";
   });
 
-  window.addEventListener("storage", event => {
-    if (event.storageArea !== window.localStorage || (event.key !== portfolioStorageKey && event.key !== null)) return;
-    const local = readLocalWorkspace();
-    portfolio = local.profiles;
-    snapshots = local.snapshots;
-    renderProfileList();
-    renderSnapshotList();
-    if (!els.compareModal.hidden) {
-      fillCompareSelects();
-      renderCompareResults();
-    }
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) void refreshSavedLists();
+  });
+  window.addEventListener("pageshow", event => {
+    if (event.persisted) void refreshSavedLists();
   });
 
   els.captureSnapshotButton.addEventListener("click", captureSnapshot);
@@ -2553,7 +2583,7 @@ function bindEvents() {
 
 /* ─── Boot ────────────────────────────────────────────────────────── */
 
-loadPortfolioFromStorage();
+await loadPortfolioFromStorage();
 renderMissionButtons();
 els.profileNameInput.value = state.activeProfileName;
 updateControlsFromState();

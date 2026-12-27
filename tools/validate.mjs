@@ -82,6 +82,7 @@ const requiredFiles = [
   "examples/rehearsal.json",
   "examples/signed-review.json",
   "src/app.js",
+  "src/studio-store.js",
   "src/share.js",
   "src/sanitize.js",
   "src/portfolio.js",

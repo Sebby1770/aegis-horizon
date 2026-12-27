@@ -217,7 +217,7 @@ Scores are deterministic outputs of the included scenario models. Teams can use 
 - **Save** writes the current twin under the profile name. **Save As** lets you name another profile. **Load** restores its mission, lens, horizon, pressures, safeguards and evidence history.
 - **Snapshot** records the scores and inputs at a point in time. The workspace holds up to 40 snapshots. Capturing a new one at capacity replaces the oldest entry in the list.
 - **Export** in Local Profile downloads a JSON backup containing all named profiles, the active name, current settings, and snapshots. **Import** restores the current twin and merges the backup. If a name already belongs to different settings, the imported profile receives a numbered suffix. Re-importing the same backup reuses matching profiles and snapshot IDs. Existing snapshots have priority when the list is full.
-- Older single-profile saves, separate snapshot stores, and v1 portfolio files are supported. A portfolio import writes profiles and snapshots together.
+- Studio saves profiles and snapshots together in an IndexedDB transaction, so two tabs can capture baselines at the same time. The first successful save migrates older local profiles and snapshots. Version 1 portfolio files still import. If the browser blocks the database, **Session only** appears. Export your current settings before closing the tab.
 - **Share link** encodes a single scenario in the URL fragment, which stays in the browser during an HTTP request. Anyone with the link can read the settings it contains.
 
 ## Export and verify a policy packet
